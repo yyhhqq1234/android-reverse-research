@@ -10,8 +10,8 @@
 - `projects/BREM/`（别惹恶魔）：smali 层改包 —— ✅ **已完结**。最终成品 `projects/BREM/别惹恶魔_无冷却无消耗_安卓16_最终版.apk` 可直接用，不要再动。
 - `projects/NECR/`（Necromancer）：Unity IL2CPP + 360 DynCryptor 企业版壳 —— ✅ **已完结封存**（`release_stable` v19 在用，只做复现/验证，不开新改包）。
 - `projects/DWRG/`（第五人格测试版）：NeoX 非 Unity 包 —— ✅ **已完结**（解包 + 离线组装 + 动态抓远端，产物在 `projects/DWRG/work_dwrg/`）。
-- `projects/WZRY/`（王者荣耀离线测试版）：Unity Mono + `libGameCore.so`，战斗数值/技能表改造 —— 🔥 **活跃线**（当前唯一在开新线的项目），入口 `projects/WZRY/_unpacked/README-WZRY.md`。
-- `projects/SUBR/`（自研 IL2CPP 靶标）：jadx/apktool 反编译树 + `esp_mod/` JNI 模块 —— ✅ **已完结封存**（静态审计 + 改包链闭环，只做复现/验证），入口 `projects/SUBR/REPORT.md`。
+- `projects/WZRY/`（王者荣耀离线测试版）：Unity Mono + `libGameCore.so`，战斗数值/技能表改造 —— 🔥 **活跃线**（当前唯一在开新线的项目），入口 `projects/WZRY/_unpacked/README-WZRY.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3、zipalign 4 已验；原包 `wzry.apk` 2026-12-01 已删）。
+- `projects/SUBR/`（自研 IL2CPP 靶标）：`esp_mod/` JNI 改包链（jadx/apktool 反编译树与 `tools/` 已于 2026-12-01 清理，可重建） —— ✅ **已完结封存**（静态审计 + 改包链闭环，只做复现/验证），入口 `projects/SUBR/REPORT.md`。
 - 工具链（只用不用改）：`tools/platform-tools/`（adb）、`tools/build-tools-win/android-14/`（aapt2/d8/apksigner/zipalign）、`tools/jadx/`、`tools/jre/`；自研脚本统一在 `tools/_unified/scripts/`。
 
 子项目必读（按顺序）：
@@ -76,7 +76,7 @@ frida 注意：本机 pip 是 frida-tools 14.10.4 + frida-py 17.18.0，CLI 不�
 - 模拟器分工：开机、点进主界面、装 GG 跑 dump 由用户做；Claude 只做 adb 命令 + `prod/` 落盘 + G1 门 + 对照分析。先 `adb devices`，别假设在线。
 - 密钥只做本地测试签名，不上传、不改口令；脚本口令一律走环境变量（`NECR_KEYSTORE_PASS`/`DWRG_KEYSTORE_PASS`/`SUBR_KEYSTORE_PASS`/`FJD_KEYSTORE_PASS`/`WZRY_KEYSTORE_PASS`），禁止写回真实口令。
 - 公开仓库红线：2026-10-09 起 §6 放宽为"文本全收"——文档/脚本/反编译树/解包树均可入库，**判据是文本 + 单文件 ≤ 2 MB**；APK/DEX/SO/密钥/第三方发行树/仿真磁盘/PNG 素材仍不入库。提交前跑 `git status --short` + `git ls-files -o --exclude-standard`（须为空），并确认无明文口令（一律环境变量占位）。
-- 产物归位：NECR 产物只写 `projects/NECR/work_necr/`（`prod/` 成品、`trial/` 对照、`logs/` 日志），报告更新到子目录 md，不散落根目录。公开侧根目录有 `README.md` / `LICENSE` / `.gitignore` / `AGENTS.md` / `CLAUDE.md`；本机根目录另有工具链与模拟器目录，仅本机使用。
+- 产物归位：NECR 产物只写 `projects/NECR/work_necr/`（2026-12-01 清理后仅剩 md + `release_stable/` + `repack/`；`src`/`tools`/`build`/`prod`/`trial`/`logs`/`save`/`trans`/`toolchain` 已删，需要时重建），报告更新到子目录 md，不散落根目录。清理明细见 `docs/CLEANUP-20261201.md`。公开侧根目录有 `README.md` / `LICENSE` / `.gitignore` / `AGENTS.md` / `CLAUDE.md`；本机根目录另有工具链与模拟器目录，仅本机使用。
 
 ## 5. 接活默认流程
 

@@ -12,7 +12,7 @@
 | `projects/NECR/`（Necromancer 死灵法师） | Unity IL2CPP + 360 DynCryptor 企业版壳 | ✅ **已完结封存**，`release_stable` v19 在用，只做复现/验证 |
 | `projects/SUBR/`（自研 IL2CPP 靶标） | Unity IL2CPP：jadx/apktool 反编译树 + native 模块改包链 | ✅ **已完结封存**，静态审计 + 改包链闭环，只做复现/验证 |
 | `projects/DWRG/`（第五人格测试版） | NeoX 非 Unity 包：完全解包 + jadx + npk/hook + 离线组装 | ✅ **已完结**（解包 + 离线组装 + 动态抓远端） |
-| `projects/WZRY/`（王者荣耀离线测试版） | Unity Mono + `libGameCore.so`：战斗数值 / 技能表改造 | 🔥 **活跃线**（v43 首场即生效） |
+| `projects/WZRY/`（王者荣耀离线测试版） | Unity Mono + `libGameCore.so`：战斗数值 / 技能表改造 | 🔥 **活跃线**；可用包 = `_unpacked/build/wzry-v45.apk`（原包 `wzry.apk` 已于 2026-12-01 删除） |
 | `docs/` | 全检重建文档（01–06，≤6 个） | 事实底稿，只信代码与实测 |
 | `tools/installers/` | 本机散装安装器归档（MuMu/GG/launcher） | 仅本机，不进仓库 |
 | `tools/platform-tools/` | 官方 Android SDK Platform-Tools（adb/fastboot/sqlite3 等） | 基础设施，只用不用改 |
@@ -30,7 +30,7 @@
 
 - 原版：`projects/BREM/别惹恶魔.apk`（21442058 B）
 - 最终版：`projects/BREM/别惹恶魔_无冷却无消耗_安卓16_最终版.apk`（21433707 B，v1+v2+v3 签名，已 zipalign，配套 `.idsig`）
-- 已改解包目录：`projects/BREM/别惹恶魔/`（`assets/`、`res/`、`classes.dex`、`AndroidManifest.xml` 等）
+- 已改解包目录：~~`projects/BREM/别惹恶魔/`~~（2026-12-01 清理时删除，需要时从 `别惹恶魔.apk` 重解包；见 `docs/CLEANUP-20261201.md`）
 - 原始备份：`projects/BREM/backup_original/`（`*.magic` / `*.it` 资源备份）
 - 本地测试签名 key：`projects/BREM/debug.jks`（仅本机，公开仓库不收录，见 §6）
 - 改动要点（详见 `projects/BREM/说明.txt`）：
@@ -42,14 +42,12 @@
 ### 2.2 NECR（Necromancer）— 已完结封存，只做复现/验证
 
 - 原包：`projects/NECR/Necromancer.apk`（只读！SHA256 前缀 `91F35185…`，改前先复核，详见 `projects/NECR/work_necr/` 下报告）
-- 旧解包：`projects/NECR/Necromancer/`（只读对照）
-- 工作区：`projects/NECR/work_necr/`，所有产出只写这里：
+- 旧解包：~~`projects/NECR/Necromancer/`~~（2026-12-01 清理时删除）
+- 工作区：`projects/NECR/work_necr/`，所有产出只写这里（2026-12-01 已清空可重造中间物，现存 5 份 md + `release_stable/` + `repack/`；见 `docs/CLEANUP-20261201.md`）：
   - `00_准备状态_必读.md` — 工具链与待办（先读）
   - `NECR_IL2CPP改包报告.md` — dump.cs 导读 + L0–L3 可改点 + E1–E20 补丁战报（必读）
   - `release_stable/PATCHES_v1.md` — 去壳 v1 补丁清单 P1–P4（必读，仅本机；`release_stable/` 不进公开仓库）
-  - `tools/` — 本机全量：apktool 3.0.3、Il2CppDumper 6.7.46、AssetStudioMod、BlackDex32、frida-server、GG 脚本等二进制仅本机；公开仓库只收 `*.py/*.java/*.ps1` 脚本与 `il2cppdumper/*.py`，不收 `*.jar/*.exe/*.dll/*.xz/*.zip/*.apk`
-  - `src/` — apktool 反编译树（manifest 已去 StubApp，仅本机，不进公开仓库）
-  - `build/` / `repack/` / `prod/` / `trial/` / `logs/` / `deps/` / `save/` — 构建、成品、内存 dump、对照试验、日志、依赖、存档（仅本机，不进公开仓库）
+  - ~~`tools/`~~ / ~~`src/`~~ / ~~`build/`~~ / ~~`prod/`~~ / ~~`trial/`~~ / ~~`logs/`~~ / ~~`save/`~~ / ~~`trans/`~~ / ~~`toolchain/`~~ — 均已清理；需要时按改包报告重新解包/重建（本机 `tools/` 已含 apktool/jadx/JRE，工具副本不必再存）
 - 关键结论（不要重复踩坑）：
   - 纯离线单机 Unity 游戏，Java 层是薄胶水，真逻辑在 `libil2cpp.so` + `global-metadata.dat`（`dump.cs` 约 30 万行 / 5896 类，游戏自有 160 类）
   - 360 企业版 DynCryptor 用运行期签名派生密钥：换签后解密期 `memset(dest,0,2.5亿)` 写穿崩溃（E1–E20 全灭记录见改包报告 §5），静态找不到密钥孔
@@ -60,7 +58,7 @@
 ### 2.3 SUBR（自研 IL2CPP 靶标）— ✅ 已完结封存，只做复现/验证
 
 - 性质：操作者自建靶标 `com.pro.game.FreeSurvivalUnknownBattle`，非第三方商业包。
-- 产物：`projects/SUBR/jadx_out/`（15,533 `.java`）、`projects/SUBR/apktool_out/`（smali/xml）、`projects/SUBR/il2cpp_dump/`（大文件仅本机）、`projects/SUBR/esp_mod/`（`jni/hack.cpp`、`smali/ModBridge.smali`、构建+签名脚本）。
+- 产物：~~`projects/SUBR/jadx_out/`~~、~~`projects/SUBR/apktool_out/`~~、~~`projects/SUBR/il2cpp_dump/`~~、~~`projects/SUBR/tools/`~~、~~`projects/SUBR/SUBR*.apk`~~（2026-12-01 清理时删除，需要时从原始靶标重建）；**保留** `projects/SUBR/esp_mod/`（`jni/hack.cpp`、`libs/libSUBRESP.so`、`smali/ModBridge.smali`、patch_*.py、构建+签名脚本）、`REPORT.md`、`STATIC_AUDIT_20261003.md`、`AUDIT_BOX_SKEL_AIM.md` 与根 `.py`/addr 清单，见 `docs/CLEANUP-20261201.md`。
 - 结论：静态审计完成，改包链（native → zip surgery → zipalign → apksigner → 装机）闭环，项目封存。
 - 守则：只做复现/验证；改包链复用 `esp_mod/`，不新开改包线。
 
@@ -78,7 +76,7 @@
 
 - ADB：`D:\APK-Reverse\tools\platform-tools\adb.exe`（v1.0.41 / 37.0.1），`ADB_INSTALL_REPORT.txt` 有来源与 SHA256。不要换第三方 adb。测试机固定 `adb connect 127.0.0.1:16384`，提权走 `adb root`（`su -c` 非交互静默失败）。
 - 构建签名标准链：`d8`（如需合 dex）→ `zipalign` → `apksigner`（全部在 `tools/build-tools-win/android-14/`）。targetSdk 31 的包 v1-only 不可安装，必须带 v2；v2 不覆盖 EOCD 注释（64KB 自由空间可用）。
-- 反编译：jadx 看 Java 逻辑；Il2CppDumper 看 `dump.cs`（NECR trial 产物 `trial/out_vanilla/`：`dump.cs` / `il2cpp.h` / `script.json` / `stringliteral.json`）。
+- 反编译：jadx 看 Java 逻辑；Il2CppDumper 看 `dump.cs`（原 NECR trial 产物 `trial/out_vanilla/` 已于 2026-12-01 清理，需要时重新 dump）。
 - Java：优先用自带 `tools/jre/` 或 `projects/NECR/work_necr/toolchain/jdk-17.0.11+9`（NECR 构建链绑定的版本），不要乱升级。
 - CE 接法A（全局脚本，不归属任何项目）：`tools/connect-ceserver.ps1`（ceserver 推入测试机 + 拉起 + 验活 `127.0.0.1:52734`，二进制 `tools/installers/ceserver75/ceserver_x86_64`）。
 
@@ -92,7 +90,7 @@
    - NECR 相关 → 已完结封存，只做复现/验证（读 `00_准备状态_必读.md` + 改包报告 + `PATCHES.md`，复用现有脚本，不开新改包）。
    - DWRG 相关 → 读 `projects/DWRG/work_dwrg/DWRG_REVERSE_REPORT.md`，产物只写 `projects/DWRG/work_dwrg/`，动态前先 `adb devices`。
    - SUBR 相关 → 已完结封存，只做复现/验证（读 `projects/SUBR/REPORT.md` + `STATIC_AUDIT_20261003.md` + `esp_mod/STATUS.md`，复用 `esp_mod/` 构建链，不开新改包）。
-   - WZRY 相关 → 活跃线，读 `projects/WZRY/_unpacked/README-WZRY.md` + `REPORT*.md`，改 `patcher/Program.cs` 后走 build-mod 链回装。
+   - WZRY 相关 → 活跃线，读 `projects/WZRY/_unpacked/README-WZRY.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3 签名、zipalign 4 已验，原包已删），改 `patcher/Program.cs` 后走 `build-mod.bat` 链从 v45 解包回装。
    - 工具链/环境问题 → 查 `ADB_INSTALL_REPORT.txt` 与版本钉死清单，不要擅自升级。
 5. **输出规范**：改包任务必须给出——改了哪个文件偏移/ smali 点位、原字节→补丁字节、签名方式（v1+v2）、zipalign 与否、安装验证结果；失败任务必须给出 tombstone/日志路径与复现步骤。
 6. **密钥与敏感信息**：本地测试签名用的 keystore / jks 与口令仅保存在本机，不上传、不改口令、不提交到外部仓库（公开仓库已通过 `.gitignore` 排除）。`assemble_unshelled.py` / `build_menu.py` 的签名口令走环境变量 `NECR_KEYSTORE_PASS`（默认 `CHANGE_ME` 占位），禁止把真实口令写回脚本或文档。
