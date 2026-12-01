@@ -5,17 +5,17 @@
 
 ## 1. 这是什么地方
 
-安卓逆向 + 改包工作区，8 个项目共用一套工具链（5 个已收口/活跃线 + 3 个进行中开发线）：
+安卓逆向 + 改包工作区，8 个项目共用一套工具链（6 个已完结封存 + 2 个进行中开发线；**当前无活跃改造线**）：
 
 - `projects/BREM/`（别惹恶魔）：smali 层改包 —— ✅ **已完结**。最终成品 `projects/BREM/别惹恶魔_无冷却无消耗_安卓16_最终版.apk` 可直接用，不要再动。
 - `projects/NECR/`（Necromancer）：Unity IL2CPP + 360 DynCryptor 企业版壳 —— ✅ **已完结封存**（`release_stable` v19 在用，只做复现/验证，不开新改包）。
 - `projects/DWRG/`（第五人格测试版）：NeoX 非 Unity 包 —— ✅ **已完结**（解包 + 离线组装 + 动态抓远端，产物在 `projects/DWRG/work_dwrg/`）。
-- `projects/WZRY/`（王者荣耀离线测试版）：Unity Mono + `libGameCore.so`，战斗数值/技能表改造 —— 🔥 **活跃线**（当前唯一在开新线的项目），入口 `projects/WZRY/_unpacked/README-WZRY.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3、zipalign 4 已验；原包 `wzry.apk` 2026-12-01 已删）。
+- `projects/WZRY/`（王者荣耀离线测试版）：Unity Mono + `libGameCore.so`，战斗数值/技能表改造 —— ✅ **已完结**（2026-12-02 收口），入口 `projects/WZRY/INDEX.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3、zipalign 4 已验，2041.8 MB；原包 `wzry.apk` 2026-12-01 已删），只做复现/验证，禁止覆盖。
 - `projects/SUBR/`（自研 IL2CPP 靶标）：`esp_mod/` JNI 改包链（jadx/apktool 反编译树与 `tools/` 已于 2026-12-01 清理，可重建） —— ✅ **已完结封存**（静态审计 + 改包链闭环，只做复现/验证），入口 `projects/SUBR/REPORT.md`。
+- `projects/GRANNY/`（奶奶 共存版 1.7.0，`com.dvloper.granny.clone`）：Unity 2018.2 **Mono** 包，dnlib 直改 `Assembly-CSharp.dll` IL 做 **OutWitt 菜单放大 2.0x** + 跳过 token 页 —— ✅ **已完结**。成品 `work_granny/build/apk/granny_scale_v3_20x.apk`（v1+v2+v3、zipalign 4），K80 Pro/Android16 实测通过；技术细节与复工指南见 `work_granny/00_结项报告.md`，MuMu 跑不了的原因见 `work_granny/GRANNY_实测记录.md`。
 - **进行中开发线（本地，未入库，禁止当完结项目清理）**：
   - `projects/DickCat/`（DickCat 3.0.3，`com.DickCat.chat`）：Flutter AOT + 腾讯云 IM，payload AES（`FBEncryptionService8`），无 SSL Pinning；产出在 `work_dickcat/`，先读 `work_dickcat/REPORT.md`。`mitm/`、`crypto/`、`replay_*.json` 含 token/密钥，已 gitignore，禁止入库外传。
-  - `projects/GRANNY/`（奶奶 共存版 1.7.0，`com.dvloper.granny.clone`）：Unity 包 + 解包树，尚无产出报告。
-  - `projects/TXBM/`（天下布魔 初始养成版 1.5，`com.pinkcore.tkfm.erolabt.offline.growth`）：`r3-resources.tar`（10.2 GB）+ 修复版 APK，未解包。
+  - `projects/TXBM/`（天下布魔 初始养成版 1.5，`com.pinkcore.tkfm.erolabt.offline.growth`）：Unity 2022.3.62f2 IL2CPP + 爱加密 AppGuard；`libil2cpp.so`（91 MB）与 `global-metadata.dat`（12 MB）**加密态，静态 dump 不可行**；已解包并出报告，目标=内置功能修改菜单。先读 `work_txbm/TXBM_分析报告.md` + `TXBM_修改菜单方案.md`，产物只写 `work_txbm/`。
 - 工具链（只用不用改）：`tools/platform-tools/`（adb）、`tools/build-tools-win/android-14/`（aapt2/d8/apksigner/zipalign）、`tools/jadx/`、`tools/jre/`；自研脚本统一在 `tools/_unified/scripts/`。
 
 子项目必读（按顺序）：
