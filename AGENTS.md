@@ -13,6 +13,9 @@
 | `projects/SUBR/`（自研 IL2CPP 靶标） | Unity IL2CPP：jadx/apktool 反编译树 + native 模块改包链 | ✅ **已完结封存**，静态审计 + 改包链闭环，只做复现/验证 |
 | `projects/DWRG/`（第五人格测试版） | NeoX 非 Unity 包：完全解包 + jadx + npk/hook + 离线组装 | ✅ **已完结**（解包 + 离线组装 + 动态抓远端） |
 | `projects/WZRY/`（王者荣耀离线测试版） | Unity Mono + `libGameCore.so`：战斗数值 / 技能表改造 | 🔥 **活跃线**；可用包 = `_unpacked/build/wzry-v45.apk`（原包 `wzry.apk` 已于 2026-12-01 删除） |
+| `projects/DickCat/`（DickCat 3.0.3） | `com.DickCat.chat`：Flutter 3.x AOT（`libapp.so`）+ 腾讯云 IM，payload 走 `FBEncryptionService8` AES，无 SSL Pinning；产出在 `work_dickcat/`（`REPORT.md` / `api_routes.md` / CDK / GIFT / MITM 报告） | 🔧 **进行中开发**（本地，未入库） |
+| `projects/GRANNY/`（奶奶 共存版 1.7.0） | `com.dvloper.granny.clone`：Unity 包，解包树 `奶奶（共存版）_1.7.0/`；尚无产出报告 | 🔧 **进行中·新建**（本地，未入库） |
+| `projects/TXBM/`（天下布魔 初始养成版 1.5） | `com.pinkcore.tkfm.erolabt.offline.growth`：`r3-resources.tar`（10.2 GB）资源包 + 修复版 APK，未解包 | 🔧 **进行中·新建**（本地，未入库） |
 | `docs/` | 全检重建文档（01–06，≤6 个） | 事实底稿，只信代码与实测 |
 | `tools/installers/` | 本机散装安装器归档（MuMu/GG/launcher） | 仅本机，不进仓库 |
 | `tools/platform-tools/` | 官方 Android SDK Platform-Tools（adb/fastboot/sqlite3 等） | 基础设施，只用不用改 |
@@ -91,6 +94,7 @@
    - DWRG 相关 → 读 `projects/DWRG/work_dwrg/DWRG_REVERSE_REPORT.md`，产物只写 `projects/DWRG/work_dwrg/`，动态前先 `adb devices`。
    - SUBR 相关 → 已完结封存，只做复现/验证（读 `projects/SUBR/REPORT.md` + `STATIC_AUDIT_20261003.md` + `esp_mod/STATUS.md`，复用 `esp_mod/` 构建链，不开新改包）。
    - WZRY 相关 → 活跃线，读 `projects/WZRY/_unpacked/README-WZRY.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3 签名、zipalign 4 已验，原包已删），改 `patcher/Program.cs` 后走 `build-mod.bat` 链从 v45 解包回装。
+   - DickCat / GRANNY / TXBM 相关 → **进行中开发线，未纳版本控制，禁止当完结项目清理**：DickCat 先读 `work_dickcat/REPORT.md`（后续 `api_routes.md` / `CDK_ANALYSIS.md` / `GIFT_DYNAMIC_REPORT.md`），产物只写 `work_dickcat/`；GRANNY、TXBM 尚无报告，按需先在各自目录建 `work_<项目>/` 再动手。`work_dickcat/mitm|/crypto|replay_*.json` 含 token/密钥，已被 `.gitignore` 排除，不得入库或外传。
    - 工具链/环境问题 → 查 `ADB_INSTALL_REPORT.txt` 与版本钉死清单，不要擅自升级。
 5. **输出规范**：改包任务必须给出——改了哪个文件偏移/ smali 点位、原字节→补丁字节、签名方式（v1+v2）、zipalign 与否、安装验证结果；失败任务必须给出 tombstone/日志路径与复现步骤。
 6. **密钥与敏感信息**：本地测试签名用的 keystore / jks 与口令仅保存在本机，不上传、不改口令、不提交到外部仓库（公开仓库已通过 `.gitignore` 排除）。`assemble_unshelled.py` / `build_menu.py` 的签名口令走环境变量 `NECR_KEYSTORE_PASS`（默认 `CHANGE_ME` 占位），禁止把真实口令写回脚本或文档。
