@@ -456,13 +456,28 @@ int    code            ← sparse-switch 分派到 CND_* 子类
 
 **结论：参数绝大多数是定长的**，所以只要有「code → 参数序列」这张表，就能完整走完 280 个事件组。
 
-### 14.3 下一步（可自动化，已定方案）
+### 14.4 事件块与记录：已验证到什么程度（2026-12-12 晚）
 
-1. 解析 `CCnd.create` / `CAct.create` 里的 sparse-switch，生成 **code → CND_*/ACT_* 类名** 映射；
-2. 扫描每个 `CND_*` / `ACT_*` 的 `load()`，按出现顺序抽出 `CParam.create` 调用序列 → **该 code 的参数类型表**；
-3. 用 1+2 生成 Python 解析器，把夜晚帧（block @86928，280 组 / 334 声明）全量 dump 成可读事件表：
-   `当 <对象.可变值/计数器> <比较> <常量> → <动作>`
-4. 在事件表里搜 `FOXYCHANGE` 所在 OI 的引用，即可确定「Foxy 的状态存在哪个变量、阈值多少」。
+**已 100% 确证（帧 1，菜单帧，与 smali 逐字段对齐）**
+
+| 项 | 实测 |
+|---|---|
+| 块内 chunk 顺序 | `ER>>` → `ERop`(+4) → `ERes`(size,count) → **`ERev`(size,count) + 事件数据** |
+| 帧 1 的 ERev | @56582，size=706，count=5 → 数据体 @56594，恰好结束在 57300（下一个 `ERev` @57300） |
+| 夜晚帧的 ERev | @86994，size=61598，count=**280** → 数据体 @87006，末 148604 |
+| 组头 | 16 B：`short(未用) u8 nCond u8 nAct short flags short line int inhibit int inhibitCpt` |
+| 条件/动作头 | 16 B：`short int code short oi short oiList byte fl byte fl2 byte nParams byte defType short ident` |
+| 参数头 | `short + short type`；表达式 token = `int type (0=结束) + short n + (n>6 时 n-6 字节)` |
+| 参数类型表 | `param_schema.json`，44 项（PARAM_TIME=8、PARAM_GROUP=4、PARAM_OBJECT=6 …，均按各类 `load()` 核过） |
+
+**尚未对齐的（卡点）**：帧 1 第 0 组能完整解出（1 条件 code=-1 + 1 动作 code=0x270002），
+但从第 1 组开始组头位置对不上；对「条件/动作尾部额外字节」做了 0–60 的二维穷举，没有一组能精确落到 57300。
+→ 说明**参数载荷表里仍有若干类型尺寸不对**（不是扩展字段问题：CCnd.create 里除了 16 字节头之外没有任何额外 read，
+已用 grep 确认全文只有 9 处 `read*`）。
+
+**下一步（纯机械）**：写逐类型校验器 —— 对类型表里的每一项，在事件流中找到使用该类型的参数，
+检查其后的字节是否构成「合法参数头（id 小、type∈1..0x30）」；不合法就 ±2/±4 调整该类型尺寸，直到全表自洽。
+表一旦自洽，280 组即可全量 dump。
 
 脚本：`ccn_events.py`（块定位+头部）、`ccn_strings.py`（ERes 试探）、`ccn_group.py`（组头验证）。
 
