@@ -1,10 +1,10 @@
 # FNAF++ 内置修改菜单 — 逆向与实现报告
 
 > 目标包：`projects/FNAF++/玩具熊的五夜后宫（高清加强版）_1.0.apk`（310,287,323 B，SHA-256 `C4F0282C…E5E1A0D`，**未改动**）
-> 成品包：`projects/FNAF++/work_fnaf/build/fnaf_mod_v12_signed.apk`（309,869,533 B，含雷达/ESP + 自定义夜 AI 直写 + 小屏适配）
+> 成品包：`projects/FNAF++/work_fnaf/build/fnaf_mod_v14_signed.apk`（309,869,533 B，含雷达/ESP + 自定义夜 AI 直写 + 小屏适配）
 > 签名：本地测试 keystore `work_fnaf/keys/fnaf_test.keystore`（`CN=fj_local_test`，v1+v2+v3）
 > 验证机：MuMu Player 12 · Android 12（SDK 32）· x86_64 · 包名 `com.lostpawplay.fnafplusfanmade` v1.0
-> 日期：2026-12-12 · 状态：**✅ 已完结封存**（菜单 v12 收口，只做复现/验证）
+> 日期：2026-12-12 · 状态：**✅ 已完结封存**（菜单 v14 收口，只做复现/验证）
 
 ---
 
@@ -207,8 +207,8 @@ adb -s 127.0.0.1:16384 shell am start -n com.lostpawplay.fnafplusfanmade/com.los
 ```
 projects/FNAF++/work_fnaf/
 ├─ FNAF_内置菜单_报告.md          ← 本文件
-├─ build/fnaf_mod_v12_signed.apk  ← 成品（309,869,533 B，v1+v2+v3，含雷达+AI直写+小屏适配）
-├─ build/fnaf_mod_v12_signed.apk.idsig
+├─ build/fnaf_mod_v14_signed.apk  ← 成品（309,869,533 B，v1+v2+v3，含雷达+AI直写+小屏适配）
+├─ build/fnaf_mod_v14_signed.apk.idsig
 ├─ build_all.ps1                  ← 一键构建（ECJ→d8→zip→align→sign）
 ├─ build_apk.py                   ← zip 手术（换 classes2.dex、剥旧签名）
 ├─ src/…                          ← 6 个 Java 源文件（含 EspRadar）
@@ -263,29 +263,36 @@ FNAF 类游戏的"敌人在哪"在 Fusion 里不是抽象的 AI 状态，而是*
 4 AM 那张图上黄色 `C` 点已经落在 CAM 7，并自动连了一条线到 CAM 7 节点——
 **位置是游戏自己改的，雷达只是读**，这就是"读敌人位置并显示"的闭环证据。
 
-### 10.4 Foxy 标定：1C 是唯一可信来源（2026-12-12 定稿）
+### 10.4 Foxy 标定：`FOXYCHANGE` 是进度量，读内存就能看（2026-12-12 定稿）
 
-**结论：Foxy 没有位置对象，只能用 `FOXYCHANGE` 当「1C 阶段」指示；它驱动的是 1C 画面本身，不是对象显隐/位移。**
+**结论：`FOXYCHANGE` 就是 Foxy 的进攻进度计数，读它不需要开监控；盯着 CAM 1C 会把它卡住（游戏机制）。**
 
-做法与证据：
+证据：
 
-1. 进夜战后打开监控 → 切 **CAM 1c (Pirate Cove)**，此时 `FOXYCHANGE=7`，1C 画面里 Foxy 已出幕外。
-2. 用菜单「Foxy 状态归零」把 `FOXYCHANGE` 打回 **0**，然后逐次 `+1`，每级截一张 1C：
-   `notes/fox_stage_0.png` … `fox_stage_8.png`、`fox_stage_14.png`。
-3. 逐级差分（`notes/diff_stage.py`）：0→1 只差 221 个采样点（≈噪声），0→2 差 22,904 点，0→3 差 19,847，0→4 差 5,570 —— **画面确实随该值变化**。
-4. 同时看 `STATE` 日志的 `vis[...]`：`foxychange=0/1/2/3/4` 四种取值下**可见对象集合完全相同**，
-   `name@x,y` 也完全相同 → 变化不来自「切精灵」「挪坐标」，只能来自 1C 那段动画/帧（Fusion 的 sprite frame）。
+1. **强制写入 → 1C 画面联动**：把 `FOXYCHANGE` 打回 0 再逐级 +1，每级截 CAM 1c
+   （`notes/fox_stage_0…8,14.png`）。逐级差分：0→1 差 221 点（噪声级），0→2 差 **22,904**，0→3 差 19,847，0→4 差 5,570
+   → 这个值直接决定 1C 里 Foxy 露多少。
+2. **可见对象集合不变**：`foxychange=0/1/2/3/4` 四种取值下 `vis[...]` 与坐标完全一致 →
+   不是切精灵/挪坐标，是 1C 那段动画帧，**没有独立位置对象**（这就是为什么雷达上只有 B/C/F 三个点）。
+3. **自然爬升**：不开监控、只在办公室待机，`FOXYCHANGE` 12 → 18（约 +1/分）；中途开平板盯 1C 的那段是停住的
+   —— 与"看住他就不推进"的机制吻合。
+4. **全量计数器时间序列**（`notes/log_cnt.txt`，69 个采样 × 每 2.5s）：确定了夜帧里会自己动的量
+   （`Counter 21` 小时钟、`Counter 4/6/10/12/14` 一组倒计时、`CLOCKS` 小时数、`bonnie001/bonnie2` 随机计时），
+   Foxy 的进度就在 `FOXYCHANGE` 这一个上，其他都是别家/别用的计时。
 
-因此雷达对 Foxy 的呈现方式定为：
+菜单显示（v14）：
 
 ```
-X (Foxy) 1C阶段=12 · 1C 快出来了（无位置对象，1C 画面随该值变化）
+X (Foxy) 进度=18 · 快出来了（读内存，无需看 1C；盯 1C 会暂停推进）
 ```
 
-分档（经验值，来自 0→14 的逐级截图）：`0–1` 幕闭/刚启动 · `2–4` 探头 · `5–7` 探头加深 · `8+` 快出来了。
+带「每分钟速率」：值一变就按 `Δ值/Δ分钟` 更新，能看出"他推进得有多快"。
+分档（经验，来自强制写入时的画面）：`0–1` 幕闭/刚启动 · `2–6` 探头 · `7–12` 探头加深 · `13+` 快出来了。
 
-> 没做的事（写清楚）：没有标定「到几帧真正出击」的绝对阈值——那需要让 Foxy 真的跑一次（会死一次），
-> 留作可选项。也没有做「从 1C 截图反推阶段」的画面识别——运行时用 `FOXYCHANGE` 更稳。
+> **测试守则（血泪）**：测 Foxy 一定先把**左门关上**再等，否则他直接跳杀、一轮测试白跑；
+> 关门后他会撞门（bang）而不是杀你，这时候才是收「出击阈值」的时机。本轮有两次测试就是因为没关门被打断。
+
+> 仍未标定：**"到几才真的出击"**（撞门那一刻的 `FOXYCHANGE`）。要关门跑满一夜，记录撞门瞬间的值即可补齐。
 
 ### 10.5 同点多敌：全部画出来
 
@@ -368,4 +375,5 @@ private static final String[] AI_SLIDERS = {"FREDDY", "FREDDY 2", "FREDDY 3", "F
 3. **真·免袭击**：目前是钉死移动/动画计时（实测整夜无袭击）。若要更彻底，可在 `Jumpscare` 对象出现瞬间置隐藏，或直接改 `.ccn` 里的 AI 初值。
 4. **菜单美化**：现在纯 `TextView` 拼装，可换卡片式分组 + 冻结项可点删除列表。
 5. **瘦包**：删 `assets/modplugin/`（4.9 MB 死重）+ 去掉未用 ABI，能压 ~10 MB。
+
 

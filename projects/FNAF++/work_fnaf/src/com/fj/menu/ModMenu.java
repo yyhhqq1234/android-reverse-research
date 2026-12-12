@@ -75,6 +75,9 @@ public final class ModMenu {
     private final Map<Integer, Double> mFreezeG = new LinkedHashMap<Integer, Double>();
 
     private String mLastHint = "";
+    private int mFoxyLast = -1;
+    private long mFoxyLastTs = 0;
+    private double mFoxyRate = 0;
 
     ModMenu(Activity activity) {
         mActivity = activity;
@@ -717,9 +720,20 @@ public final class ModMenu {
         Fusion.Obj fx = Fusion.findObject(app, FOXY_STATE);
         if (fx != null && fx.counter) {
             int n = Fusion.counterGet(fx);
-            String hint = n <= 1 ? "1C 幕闭/刚启动" : (n <= 4 ? "1C 探头" : (n <= 7 ? "1C 探头加深" : "1C 快出来了"));
-            sb.append("\nX (Foxy) 1C阶段=").append(n).append(" · ").append(hint)
-                    .append("（无位置对象，1C 画面随该值变化）");
+            long now = System.currentTimeMillis();
+            if (mFoxyLast < 0 || n < mFoxyLast) {
+                mFoxyLast = n;
+                mFoxyLastTs = now;
+            } else if (n != mFoxyLast) {
+                double mins = Math.max(0.2, (now - mFoxyLastTs) / 60000.0);
+                mFoxyRate = (n - mFoxyLast) / mins;
+                mFoxyLast = n;
+                mFoxyLastTs = now;
+            }
+            String hint = n <= 1 ? "幕闭/刚启动" : (n <= 6 ? "探头" : (n <= 12 ? "探头加深" : "快出来了"));
+            sb.append("\nX (Foxy) 进度=").append(n).append(" · ").append(hint)
+                    .append(mFoxyRate > 0 ? String.format(" · 约 +%.1f/分", mFoxyRate) : "")
+                    .append("（读内存，无需看 1C；盯 1C 会暂停推进）");
         }
         if (!sb.toString().equals(mEspLines.getText().toString())) {
             mEspLines.setText(sb.toString());
@@ -971,6 +985,26 @@ public final class ModMenu {
                         n++;
                     }
                     sb.append(']');
+                    // 全量计数器快照（idx:value），用来抓"没人看时自己在动"的那个
+                    StringBuilder cnt = new StringBuilder(" CNT");
+                    int nc = 0;
+                    for (int i = 0; i < all.size(); i++) {
+                        Fusion.Obj o = all.get(i);
+                        if (!o.counter) {
+                            continue;
+                        }
+                        cnt.append(' ').append(o.index).append(':').append(Fusion.counterGet(o));
+                        nc++;
+                    }
+                    if (nc > 0) {
+                        sb.append(cnt);
+                    }
+                    Object g0 = Fusion.globalValue(app, 0);
+                    Object g1 = Fusion.globalValue(app, 1);
+                    if (g0 != null || g1 != null) {
+                        sb.append(" G=").append(Fusion.callInt(g0, "getInt"))
+                                .append('/').append(Fusion.callInt(g1, "getInt"));
+                    }
                     Log.i(TAG, sb.toString());
                 }
             } catch (Throwable t) {
