@@ -791,10 +791,9 @@ public final class ModMenu {
                     .append("  Counter19=").append(t);
             if (c23 != null && c23.counter) {
                 int watch = Fusion.counterGet(c23);
-                fl.append(" · 盯1C=").append(watch).append("/350");
-                if (watch >= 350) {
-                    fl.append("（已锁死推进）");
-                }
+                fl.append(" · Counter23=").append(watch);
+                // 静态 group72：Counter23 >= 350 是"允许推进"的前提条件，不是阻止
+                fl.append(watch >= 350 ? "（推进门槛已满足）" : "（未达推进门槛 350）");
             }
             fl.append("  [静态阈值 10000/15000/20000/30000]");
             sb.append(fl);
