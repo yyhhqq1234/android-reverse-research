@@ -75,6 +75,9 @@ public final class ModMenu {
     private final Map<Integer, Double> mFreezeG = new LinkedHashMap<Integer, Double>();
 
     private String mLastHint = "";
+    /** 门控：锁门时每 tick 把 leftdooranim 钉在"关"的值 */
+    private boolean mDoorLock = false;
+    private boolean mDoorClosed = false;
     private final java.util.HashMap<String, int[]> mSnap = new java.util.HashMap<String, int[]>();
     /** 无敌：取消运行时的换帧信号 rhQuit（死亡=GOTOLEVEL 到 GameOver 帧） */
     private boolean mGod = false;
@@ -612,6 +615,43 @@ public final class ModMenu {
                         rebuild();
                     }
                 }));
+        mContent.addView(wideBtn("左门：强制关闭（写 leftdooranim=11）", new Runnable() {
+            public void run() {
+                Fusion.Obj a = find("leftdooranim");
+                Fusion.Obj b = find("leftdooranim 2");
+                if (a != null) {
+                    Fusion.counterSet(a, 11);
+                }
+                if (b != null) {
+                    Fusion.counterSet(b, 11);
+                }
+                mDoorClosed = true;
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("左门：回到打开（写 0）", new Runnable() {
+            public void run() {
+                Fusion.Obj a = find("leftdooranim");
+                Fusion.Obj b = find("leftdooranim 2");
+                if (a != null) {
+                    Fusion.counterSet(a, 0);
+                }
+                if (b != null) {
+                    Fusion.counterSet(b, 0);
+                }
+                mDoorClosed = false;
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("左门：每 200ms 保持关闭（锁门）", new Runnable() {
+            public void run() {
+                mDoorLock = !mDoorLock;
+                mLastHint = "";
+                rebuild();
+            }
+        }));
         mContent.addView(wideBtn("导出对象表到文件", new Runnable() {
             public void run() {
                 AutoDump.run(mActivity, "manual");
@@ -984,6 +1024,16 @@ public final class ModMenu {
         public void run() {
             try {
                 Object app = app();
+                if (app != null && mDoorLock) {
+                    Fusion.Obj a = Fusion.findObject(app, "leftdooranim");
+                    Fusion.Obj b = Fusion.findObject(app, "leftdooranim 2");
+                    if (a != null) {
+                        Fusion.counterSet(a, 11);
+                    }
+                    if (b != null) {
+                        Fusion.counterSet(b, 11);
+                    }
+                }
                 if (app != null && (!mFreeze.isEmpty() || !mFreezeG.isEmpty())) {
                     List<Fusion.Obj> all = Fusion.objects(app);
                     for (int i = 0; i < all.size(); i++) {
