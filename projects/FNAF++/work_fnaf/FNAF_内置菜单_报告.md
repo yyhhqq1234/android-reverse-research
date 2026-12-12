@@ -456,6 +456,32 @@ int    code            ← sparse-switch 分派到 CND_* 子类
 
 **结论：参数绝大多数是定长的**，所以只要有「code → 参数序列」这张表，就能完整走完 280 个事件组。
 
+### 14.5 又挖到一条规则：`code==0` 的动作有子块跳转（2026-12-12 夜）
+
+`CAct.create` 的 `:sswitch_e7` 分支（**只在 code == 0 时命中**，见 sparse-switch `0x0 -> :sswitch_e7`）：
+
+```
+evtNParams -= 1
+pos0 = filePointer            // 三个 short 之前的位置
+skipLen = readAShort()
+readAShort(); readAShort()    // 后两个 short 里第三个是"特殊动作类"编号
+seek(pos0 + skipLen)          // 整段子块直接跳过
+之后才读剩下的 (nParams-1) 个参数
+```
+
+这就是之前"一遇到某种动作就整体错位"的根源。已把它写进 `ccn_dump2.py`（`walk_record(..., is_action=True)`）。
+
+**但仍然没到全量**：加了这条规则后夜晚帧只稳走 68/280 组（之前 110/280，说明这条规则本身方向对，但还有别的细节没对——例如 code==0 时 `nParams` 是否为 0、seek 基准点是否含那 6 字节）。
+
+### 14.6 结论与建议路线（诚实版）
+
+靠纯 smali 逐字节试出来已经到边际收益递减：`.ccn` 事件格式里有至少两处"隐式跳转/子块"（`code==0` 的 seek 是其一），继续盲试成本很高。
+
+**推荐**：拿开源参考实现对照，一步到位 —— `CTFAK/CTFAK2.0`（C#，Fusion 反编译器）或 `NebulaFD` / `Anaconda` 里的 **event reader** 源码，
+把它的 `ReadEvent/ReadCondition/ReadAction/ReadParam` 与我们的实现逐行对齐，就能立刻定位剩下的差异点，而不必继续猜。
+
+拿到事件表之后的动作不变：搜 `FOXYCHANGE` 的 OI → 定位 Foxy 状态变量与阈值。
+
 ### 14.4 事件块与记录：已验证到什么程度（2026-12-12 晚）
 
 **已 100% 确证（帧 1，菜单帧，与 smali 逐字段对齐）**

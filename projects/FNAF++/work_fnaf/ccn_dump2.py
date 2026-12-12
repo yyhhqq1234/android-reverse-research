@@ -86,8 +86,13 @@ def plausible_group(p):
     return True
 
 
-def walk_record(p):
-    """Parse one condition/action record; returns (fields, next_pos, ok)."""
+def walk_record(p, is_action=False):
+    """Parse one condition/action record; returns (fields, next_pos, ok).
+
+    Rule discovered in CAct.create (:sswitch_e7 == code 0): such an action has a
+    sub-block. nParams is decremented by one, three shorts are read, and the
+    stream seeks to (position before those shorts) + firstShort.
+    """
     lead = i16(p)
     code = i32(p + 2)
     oi = i16(p + 6)
@@ -100,7 +105,14 @@ def walk_record(p):
     q = p + 16
     params = []
     try:
-        for _ in range(npar):
+        if is_action and code == 0:
+            npar -= 1
+            base = q
+            skip_len = i16(q)
+            q = base + skip_len
+            if q <= base or q > len(d):
+                return None, p + 2, False
+        for _ in range(max(0, npar)):
             q, ptyp, pid = read_param(q)
             params.append((ptyp, pid))
     except Exception:
@@ -150,7 +162,7 @@ def main():
         p += 16
         conds = []
         for _ in range(nc):
-            rec, nxt, ok = walk_record(p)
+            rec, nxt, ok = walk_record(p, False)
             if ok and plausible_record(nxt) or ok and na == 0:
                 conds.append(rec)
                 p = nxt
@@ -162,7 +174,7 @@ def main():
                 p = q
         acts = []
         for _ in range(na):
-            rec, nxt, ok = walk_record(p)
+            rec, nxt, ok = walk_record(p, True)
             if ok:
                 acts.append(rec)
                 p = nxt
