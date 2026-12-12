@@ -1,31 +1,55 @@
-﻿# 04 开发 — 流程/分支/命名/约束
+# 04 开发 — 流程 / 命名 / 约束
 
-## 开发流程
+## 1. 接活流程
 
-1. 按 `AGENTS.md §4` 任务路由确认 BREM / NECR / DWRG / 工具链哪一类。
-2. BREM：读 `projects/BREM/说明.txt`，小步改 + 回装验证，禁止覆盖最终版 APK。
-3. NECR：按 `projects/NECR/work_necr/00_准备状态_必读.md` → `NECR_IL2CPP改包报告.md` → `release_stable/PATCHES_v1.md` 顺序读，优先复用 `tools/` 现有脚本（`g1_gate.py`、`assemble_unshelled.py`、`patch_iap.py`），不要重造轮子。
-4. DWRG：读 `projects/DWRG/work_dwrg/DWRG_REVERSE_REPORT.md`，产物只写 `projects/DWRG/work_dwrg/`，动态前先 `adb devices`。
-5. 汇报按 DoD：成品（文件名/大小/签名/对齐/验证机型/回滚路径）或分析产物（路径/校验/下一步），失败给日志路径与复现步骤。
+1. 读 `AGENTS.md` §4 任务路由：确认是 **活跃线**（DickCat / DZMM / TXBM / FNAF++）、**完结线**（BREM / NECR / SUBR / GRANNY / WZRY），还是工具链问题。
+2. 活跃线：读该项目 `work_*` 主报告 → 只在该项目 `work_*` 内产出 → 改动前先备份原包/树。
+3. 完结线：**只做复现/验证**；要改动先说明理由并新建副本，绝不覆盖成品包。
+4. 交付按 §5 DoD；失败给日志路径 + 复现步骤。
 
-## 分支/构建/测试
+## 2. 分支与版本
 
-- 分支：`main`（PUBLIC）；本地改动先 `git status --short` 留证，不擅自 stash。
-- 构建：NECR 走 `assemble_unshelled.py` / `build_menu.py`；BREM 走 apktool 小步；DWRG 走 raw 直解 + jadx `--no-res`。
-- 测试：`python -m py_compile <script>`（退出 0）；`apktool --version`（3.0.3）；`adb --version`（1.0.41）；G1 门对 `prod/` 落盘跑对照。
-- Java：优先 `tools/jre/` 或 `projects/NECR/work_necr/toolchain/jdk-17.0.11+9`，不要乱升级。
+- 分支：`main`（PUBLIC）。本地改动先 `git status --short` 留证，不擅自 stash。
+- 活跃线工作区不进版本控制（`.gitignore` 全量排除），需要入库时按「文本 + 单文件 ≤ 2 MB」逐文件判断。
+- 提交粒度：一次一件事（一个项目的文档对齐 / 一个项目的代码改动），不混提。
 
-## 命名规范（kebab-case 铁律）
+## 3. 命名规范
 
-- 新目录/文件一律小写 kebab-case（`user-center` 不用 `UserCenter/user_center/用户中心`）。
-- 测试 `*.test.*` / `test_*`；文档 `NN-name.md`（`01-overview.md`）；脚本 `verb-object.py/ps1`（`patch-gacha.py`）；配置 `*.example.*` 留样。
-- 禁止：`tmp/temp/bak/old/new/final/misc/other/stuff/新建文件夹` 及单复数混用（`test/tests` 只留 `tests/`）。
-- 例外（保留大写，见 02 对照表）：`projects/BREM/`、`projects/NECR/`、`projects/DWRG/` 为已发布名，改名 churn > 收益，保持不动；`work_*`（`work_brem/work_necr/work_dwrg`）为三项目统一工作区约定，保持下划线。
+- 新目录/文件：小写 kebab-case（`patch-menu.py`，不用 `PatchMenu` / `patch_menu` / `补丁`）。
+- 文档：`NN-name.md`（`01-overview.md`）；脚本：`verb-object.py/ps1`（`patch-gacha.py`）。
+- 测试：`*.test.*` 或 `test_*`。
+- 禁止：`tmp|temp|bak|old|new|final|misc|other|stuff|新建文件夹`，以及单复数混用。
+- **例外（保留原名）**：项目目录 `BREM`/`NECR`/`SUBR`/`WZRY`/`GRANNY`/`DickCat`/`DZMM`/`TXBM`/`FNAF++` 为已发布名；工作区统一 `work_*`（`work_dickcat`/`work_dzmm`/`work_txbm`/`work_granny`/`work_necr`），保持下划线。
 
-## 项目特有约束
+## 4. 工程约束
 
-- 只读红线：`projects/BREM/别惹恶魔.apk`、`projects/NECR/Necromancer.apk`、`projects/DWRG/第五人格（测试版）.apk`、`projects/BREM/backup_original/`、`tools/platform-tools/`、`tools/build-tools-win/`、`tools/jadx/`、`tools/jre/` 一律只读；改前备份，改后复核原包 SHA256。
-- 中文路径坑：apktool/Il2CppDumper/部分签名用英文暂存路径中转，成品再拷回；`projects/DWRG/` 已去括号，仍需双引号包裹。
-- 模拟器分工：开机、点进主界面、装 GG 跑 dump 由用户做；Agent 只做 adb + `prod/` 落盘 + G1 门 + 对照。
-- 密钥：本地 keystore/jks 与口令仅本机，走 `NECR_KEYSTORE_PASS`（默认 `CHANGE_ME` 占位），禁止写回真实口令；公开仓库已 `.gitignore` 排除。
-- 产物归位：NECR 只写 `projects/NECR/work_necr/`，DWRG 只写 `projects/DWRG/work_dwrg/`，BREM 新改先备份写明 smali 点位；报告进子目录 md，不散落根目录。
+- **原包只读**：见 `03-usage.md` §0 与 `AGENTS.md` §4.1 的清单；改前备份，改后复核 SHA256。
+- **签名链固定**：`d8`（如需合 dex）→ `zipalign -f 4` → `apksigner --v1 --v2`；顺序反了必装不上。
+- **中文路径**：aapt/aapt2/apksigner/apktool 在中文路径下会炸；用 `.tmp/` 英文暂存，成品拷回。
+- **版本钉死**：adb 1.0.41 / apktool 3.0.3 / jadx 1.5.0 / JDK 21 / Il2CppDumper 6.7.46 / frida 17.18.0。不擅自升级。
+- **口令**：只走环境变量（`NECR_KEYSTORE_PASS` / `SUBR_KEYSTORE_PASS` / `FJD_KEYSTORE_PASS` / `WZRY_KEYSTORE_PASS` / `FNAF_KEYSTORE_PASS`），脚本里默认 `CHANGE_ME` 占位。
+- **多 dex / 大包**：> 2 GB 的 APK（如 WZRY v45）不要整体哈希/整体拷贝，按需取子文件。
+
+## 5. DoD（完成定义）
+
+| 类型 | 必须给出 |
+|---|---|
+| 新/改 APK | 文件名 + 大小 + SHA256 + 签名方案（v1/v2/v3）+ 对齐状态 + 装机验证（机型/Android 版本）+ 回滚路径 |
+| 分析任务 | 产物路径 + 校验结果（行数/类数/SHA256/门禁） + 下一步建议 |
+| 文档任务 | 变更文件清单 + 与磁盘事实的对应关系（引用了哪个文件/哪次实测） |
+| 失败任务 | 日志路径（tombstone/logcat/构建日志）+ 最小复现步骤 |
+| 涉及公开仓库 | `git status --short` 干净、`git ls-files -o --exclude-standard` 为空、无明文口令、无 > 2 MB 文件 |
+
+## 6. 提交前检查（逐条跑）
+
+```powershell
+git status --short
+git ls-files -o --exclude-standard          # 须为空
+git grep --text -nE "pass:android|pass:fjdirect|-storepass [A-Za-z]|BEGIN [A-Z ]*PRIVATE KEY|AKID[0-9A-Za-z]{12,}"
+git ls-tree -r -l HEAD | Where-Object { $_ -match '\.(apk|so|dex|jks|keystore|png)$' }   # 须为空
+```
+
+## 7. 协作
+
+- AgentTeams 协作时，NECR dump/分析类任务沿用 `.agent-teams/necr-dump-plan` 的分工，不另起互斥计划。
+- 多 Agent 同时写同一项目：每人只写自己负责的子目录，冲突由主 Agent 统一合并后复核 diff。

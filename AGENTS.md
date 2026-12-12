@@ -8,14 +8,15 @@
 
 | 项目 / 目录 | 说明 | 状态 |
 |---|---|---|
+| `projects/DickCat/`（DickCat 3.0.3） | `com.DickCat.chat`：Flutter 3.x AOT（`libapp.so`）+ 腾讯云 IM，payload 走 `FBEncryptionService8` AES，无 SSL Pinning；产出在 `work_dickcat/`（`REPORT.md` / `api_routes.md` / CDK / GIFT / MITM 报告）+ `角色卡创作/` | 🔧 **活跃开发线**（本地，未入库） |
+| `projects/DZMM/`（DZMM 1.1.5） | `com.dzmm.app`：Kotlin/Java + WebView 混合壳，无自研 so；核心是 ECDSA 域名清单 + 44 域名池 + 多节点选路 + Cookie 跨域迁移；另有 Web 前端（React/tRPC/SSE）积分扣费与角色卡 V3 体系分析。报告在 `work_dzmm/` | 🔧 **活跃开发线**（本地，未入库） |
+| `projects/TXBM/`（天下布魔 初始养成版 1.5 修复2.0） | `com.pinkcore.tkfm.erolabt.offline.growth`：Unity 2022.3.62f2 IL2CPP + 爱加密 AppGuard（`libil2cpp.so`/`global-metadata.dat` 加密）。**加密面已破**（明文 so + 明文 metadata + 自研 dumper 出 13976 类/65260 字段/103882 方法）；**内置菜单 v1 已进包实测生效**（银币/魔晶石/体力/母性点）。成品 `work_txbm/build/txbm_menu_signed.apk`（380,629,959 B，v1+v2+v3），先读 `work_txbm/TXBM_收口报告.md` | 🔧 **活跃**（本地，未入库；菜单 UI 与作弊检测压制待续） |
+| `projects/FNAF++/`（玩具熊的五夜后宫 高清加强版 1.0） | `com.lostpawplay.fnafplusfanmade`：Java + **libGDX**（`libgdx.so`/`ES1-3Renderer`/`libRuntimeNative.so`），285 MB 资源在 `res/`；签名 `CN=by_wxw`（二改包）；`assets/modplugin/` 带第三方插件宿主（`com.mod.plugin.main` v1.4.4 + 混淆 `mod.json`/`mod_config`）。先读 `FNAF_初勘报告.md` | 🆕 **新接**（2026-12-12 入库，初勘完成） |
 | `projects/BREM/`（别惹恶魔） | 纯 smali 改包：恶魔部署真 0ms + 法术 1ms 无怒气 + 闪退判空修复 | ✅ **已完结**，最终包可用 |
 | `projects/NECR/`（Necromancer 死灵法师） | Unity IL2CPP + 360 DynCryptor 企业版壳 | ✅ **已完结封存**，`release_stable` v19 在用，只做复现/验证 |
 | `projects/SUBR/`（自研 IL2CPP 靶标） | Unity IL2CPP：jadx/apktool 反编译树 + native 模块改包链 | ✅ **已完结封存**，静态审计 + 改包链闭环，只做复现/验证 |
-| `projects/DWRG/`（第五人格测试版） | NeoX 非 Unity 包：完全解包 + jadx + npk/hook + 离线组装 | ✅ **已完结**（解包 + 离线组装 + 动态抓远端） |
-| `projects/WZRY/`（王者荣耀离线测试版） | Unity Mono + `libGameCore.so`：战斗数值 / 技能表改造 | ✅ **已完结**（2026-12-02 收口）；可用包 = `_unpacked/build/wzry-v45.apk`（原包 `wzry.apk` 已于 2026-12-01 删除），只做复现/验证 |
-| `projects/DickCat/`（DickCat 3.0.3） | `com.DickCat.chat`：Flutter 3.x AOT（`libapp.so`）+ 腾讯云 IM，payload 走 `FBEncryptionService8` AES，无 SSL Pinning；产出在 `work_dickcat/`（`REPORT.md` / `api_routes.md` / CDK / GIFT / MITM 报告） | 🔧 **进行中开发**（本地，未入库） |
 | `projects/GRANNY/`（奶奶 共存版 1.7.0） | `com.dvloper.granny.clone`：Unity 2018.2 **Mono** 包；dnlib 直改 `Assembly-CSharp.dll` IL——**OutWitt mod 菜单放大 2.0x** + 跳过 token 页；成品 `work_granny/build/apk/granny_scale_v3_20x.apk`（v1+v2+v3） | ✅ **已完结**，K80 Pro/Android16 实测；只做复现/验证 |
-| `projects/TXBM/`（天下布魔 初始养成版 1.5） | `com.pinkcore.tkfm.erolabt.offline.growth`：Unity 2022.3.62f2 IL2CPP + 爱加密 AppGuard（`libil2cpp.so`/`global-metadata.dat` 加密）；已解包 + 出分析报告，目标=**内置功能修改菜单**；产物在 `work_txbm/`（`TXBM_分析报告.md` / `TXBM_修改菜单方案.md`） | 🔧 **进行中·活跃**（本地，未入库） |
+| `projects/WZRY/`（王者荣耀离线测试版） | Unity Mono + `libGameCore.so`：战斗数值 / 技能表改造 | ✅ **已完结**（2026-12-02 收口）；可用包 = `_unpacked/build/wzry-v45.apk`（原包 `wzry.apk` 已于 2026-12-01 删除），只做复现/验证 |
 | `docs/` | 全检重建文档（01–06，≤6 个） | 事实底稿，只信代码与实测 |
 | `tools/installers/` | 本机散装安装器归档（MuMu/GG/launcher） | 仅本机，不进仓库 |
 | `tools/platform-tools/` | 官方 Android SDK Platform-Tools（adb/fastboot/sqlite3 等） | 基础设施，只用不用改 |
@@ -72,9 +73,19 @@
 | BREM | 最终版包可用 | 只做复现/验证，禁止覆盖最终版 APK |
 | NECR | `release_stable` v19 | 只做复现/验证，不开新改包 |
 | SUBR | 改包链闭环 | 只做复现/验证，复用 `esp_mod/` |
-| DWRG | 解包+离线组装+动态抓远端 | 只做复现/验证 |
 | GRANNY | OutWitt 菜单放大 2.0x（dnlib 改 Mono dll + 跳 token） | 只做复现/验证，禁止覆盖成品 APK |
 | WZRY | `wzry-v45.apk` 可用（2026-12-02 收口） | 只做复现/验证，禁止覆盖 v45 基线包 |
+
+> `projects/DWRG/`（第五人格）已于清理中移除，仅 `docs/CLEANUP-20261201.md` 留档，不再作为项目引用。
+
+### 2.5 活跃开发线（本地未入库，禁止当完结项目清理）
+
+| 项目 | 卡点 / 当前进度 | 先读 |
+|---|---|---|
+| `projects/DickCat/` | Flutter AOT 静态 + MITM 全链打通（CDK / GIFT / 积分来源均已还原）；另有 `角色卡创作/` 文档线（V2.14 指南 + 2 张成品卡） | `work_dickcat/REPORT.md` |
+| `projects/DZMM/` | 壳层（ECDSA 域名清单 + 节点选路 + Cookie 迁移）+ Web 前端（tRPC/SSE 扣费、角色卡 V3、酒馆兼容矩阵）双报告已完成 | `work_dzmm/DZMM_REVERSE_REPORT.md` |
+| `projects/TXBM/` | 加固已破、自研 dumper 已出全量符号、菜单 v1 已实测生效；待续菜单 UI 与作弊检测压制 | `work_txbm/TXBM_收口报告.md` |
+| `projects/FNAF++/` | 初勘完成；卡点是 `assets/modplugin/` 的 `mod_config`/`mod.json` 混淆字节流未解（单字节 XOR / 词表重复钥 / 单字节加减均已否） | `FNAF_初勘报告.md` |
 
 ## 3. 基础设施用法
 
@@ -86,17 +97,20 @@
 
 ## 4. Agent 工作协议
 
-1. **只读红线**：原包（`projects/BREM/别惹恶魔.apk`、`projects/NECR/Necromancer.apk`、`projects/DWRG/第五人格（测试版）.apk`）、`backup_original/`、`tools/platform-tools/`、`tools/build-tools-win/`、`tools/jadx/`、`tools/jre/`、`tools/MuMu Player 12/` 一律只读。改前 pull/复制备份，改后复核原包 SHA256。
+1. **只读红线**：原包（`projects/BREM/别惹恶魔.apk`、`projects/NECR/Necromancer.apk`、`projects/GRANNY/奶奶（共存版）_1.7.0.apk`、`projects/DickCat/DickCat_3.0.3.apk`、`projects/DZMM/DZMM_1.1.5.apk`、`projects/TXBM/天下布魔-修复2.0.apk`、`projects/FNAF++/玩具熊的五夜后宫（高清加强版）_1.0.apk`）、`backup_original/`、`tools/platform-tools/`、`tools/build-tools-win/`、`tools/jadx/`、`tools/jre/`、`tools/MuMu Player 12/` 一律只读。改前 pull/复制备份，改后复核原包 SHA256（活跃线原包 SHA256 见各项目 `work_*/BASELINE.txt` 或报告首表）。
 2. **中文路径坑**：apktool / Il2CppDumper / 部分签名工具在中文路径下会失败，操作 NECR 时用英文暂存路径中转，成品再拷回。
 3. **模拟器分工**：雷电/MuMu 的开机、手动点进主界面、装 GG 并跑 dump 脚本由用户做；Agent 负责 adb 命令、pull 回 `work_necr/prod/`、跑 G1 门与对照分析。不要假设模拟器已开机，先 `adb devices` 确认。
 4. **任务路由**：
    - BREM 相关 → 复现/验证优先，读 `projects/BREM/说明.txt`，小步 smali 修改 + 回装验证。
    - NECR 相关 → 已完结封存，只做复现/验证（读 `00_准备状态_必读.md` + 改包报告 + `PATCHES.md`，复用现有脚本，不开新改包）。
-   - DWRG 相关 → 读 `projects/DWRG/work_dwrg/DWRG_REVERSE_REPORT.md`，产物只写 `projects/DWRG/work_dwrg/`，动态前先 `adb devices`。
    - SUBR 相关 → 已完结封存，只做复现/验证（读 `projects/SUBR/REPORT.md` + `STATIC_AUDIT_20261003.md` + `esp_mod/STATUS.md`，复用 `esp_mod/` 构建链，不开新改包）。
-   - WZRY 相关 → **已完结（2026-12-02 收口），只做复现/验证**：读 `projects/WZRY/INDEX.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3 签名、zipalign 4 已验，原包已删），禁止覆盖；如需复刻改 `patcher/Program.cs` 后走 `build-mod.bat` 链从 v45 解包回装。
+   - WZRY 相关 → **已完结（2026-12-02 收口），只做复现/验证**：读 `projects/WZRY/_unpacked/INDEX.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3 签名、zipalign 4 已验，原包已删），禁止覆盖；如需复刻改 `patcher/Program.cs` 后走 `build-mod.bat` 链从 v45 解包回装。
    - GRANNY 相关 → **已完结，只做复现/验证**：读 `work_granny/00_结项报告.md`（技术细节 + 复工指南）；改倍数用 `work_granny/decompile/patch_v2.ps1 -Scale N` → `rebuild_apk.py` → `zipalign` → `apksigner`；禁止覆盖 `work_granny/build/apk/granny_scale_v3_20x.apk`。**MuMu 跑不了这个包**（32 位 ARM 转译死循环，原版同样崩），原因见 `work_granny/GRANNY_实测记录.md`，测试走真机。
-   - DickCat / TXBM 相关 → **进行中开发线，未纳版本控制，禁止当完结项目清理**：DickCat 先读 `work_dickcat/REPORT.md`（后续 `api_routes.md` / `CDK_ANALYSIS.md` / `GIFT_DYNAMIC_REPORT.md`），产物只写 `work_dickcat/`；`work_dickcat/mitm|/crypto|replay_*.json` 含 token/密钥，已被 `.gitignore` 排除，不得入库或外传。TXBM 先读 `work_txbm/TXBM_分析报告.md`（结构/加固/离线桥/卡密全覆盖）+ `TXBM_修改菜单方案.md`（注入点与 so 骨架），产物只写 `work_txbm/`，`work_txbm/dump/` 与 `build/*.so` 不入库。
+   - **活跃开发线（4 条）→ 未纳版本控制，禁止当完结项目清理，产物只写各自 `work_*`**：
+     - DickCat 先读 `work_dickcat/REPORT.md`（后续 `api_routes.md` / `CDK_ANALYSIS.md` / `GIFT_DYNAMIC_REPORT.md` / `AI_AND_ROLECARD_ANALYSIS.md`）；`work_dickcat/mitm/`、`crypto/`、`replay_*.json` 含 token/密钥，已被 `.gitignore` 排除，不得入库或外传。
+     - DZMM 先读 `work_dzmm/DZMM_REVERSE_REPORT.md` → `DZMM_WEB_AI_CARD_REPORT.md`；产物只写 `work_dzmm/`，`web_js/` 为前端 bundle 文本可入库、不得外传业务抓包。
+     - TXBM 先读 `work_txbm/TXBM_收口报告.md` → `TXBM_分析报告.md` → `TXBM_修改菜单方案.md`；`work_txbm/dump/`、`build/*.so`、`txbm.keystore*` 一律不入库。
+     - FNAF++ 先读 `FNAF_初勘报告.md`；本包已是第三方重签二改包，不得拿「原包 SHA256」当基线校验，改动另起签名线。
    - 工具链/环境问题 → 查 `ADB_INSTALL_REPORT.txt` 与版本钉死清单，不要擅自升级。
 5. **输出规范**：改包任务必须给出——改了哪个文件偏移/ smali 点位、原字节→补丁字节、签名方式（v1+v2）、zipalign 与否、安装验证结果；失败任务必须给出 tombstone/日志路径与复现步骤。
 6. **密钥与敏感信息**：本地测试签名用的 keystore / jks 与口令仅保存在本机，不上传、不改口令、不提交到外部仓库（公开仓库已通过 `.gitignore` 排除）。`assemble_unshelled.py` / `build_menu.py` 的签名口令走环境变量 `NECR_KEYSTORE_PASS`（默认 `CHANGE_ME` 占位），禁止把真实口令写回脚本或文档。
@@ -114,5 +128,5 @@
 - 地址与许可：<https://github.com/yyhhqq1234/android-reverse-research>，PUBLIC，分支 `main`；自研文档/脚本按 MIT 发布，第三方工具与目标应用内容不授权、也不随仓库发布。
 - 只收（**2026-10-09 起放宽为"文本全收"**）：根文档（`README.md`/`LICENSE`/`.gitignore`/`AGENTS.md`/`CLAUDE.md`/`ADB_INSTALL_REPORT.txt`/`TASKPOINT.md`）、`docs/`、`projects/**` 与 `tools/_unified/scripts/` 下的**文本产物**（`.md/.txt/.java/.smali/.py/.ps1/.bat/.js/.json/.xml/.h/.cpp/.cs/.log/.properties` 等），以及 `tools/connect-ceserver.ps1`。即：反编译树、解包树、审计报告、自研脚本均可入库，**判据是"文本 + 单文件 ≤ 2 MB"**。
 - 不收：`*.apk/*.aab/*.so/*.dex/*.jks/*.keystore/*.idsig/*.exe/*.dll/*.jar/*.xz/*.zip/*.dat/*.bin`、`*.pcap/*.wpk/*.npk/*.fsb/*.unity3d/*.resource/*.vdi/*.a/*.o/*.lib/*.class`、`*.png` 等素材与仿真磁盘；第三方发行树 `tools/{platform-tools,build-tools-win,jadx,jre,MuMu Player 12,installers,_unified/bin,_unified/jars}`、`projects/SUBR/tools/ndk`、`projects/NECR/work_necr/toolchain`；本地运行态 `.agent-teams/`、`storages/`、`configs/reverse-hybrid/`、`.dsh-kitty/`；以及任何 > 2 MB 的文本 dump（如 `il2cpp_dump/` 内大文件）。
-- 发布前必查：① `git status --short` 干净、`git ls-files -o --exclude-standard` 为空（本地无"该进没进"的文件）；② `git grep --text -nE "pass:android|pass:fjdirect|-storepass [A-Za-z]|BEGIN [A-Z ]*PRIVATE KEY|AKID[0-9A-Za-z]{12,}"` 无命中（口令一律走环境变量：`NECR_KEYSTORE_PASS`/`DWRG_KEYSTORE_PASS`/`SUBR_KEYSTORE_PASS`/`FJD_KEYSTORE_PASS`/`WZRY_KEYSTORE_PASS`）；③ `git ls-tree -r -l HEAD` 无二进制/密钥、无单文件 > 2 MB；④ `gh repo view` 确认 `visibility: PUBLIC`。注意 GitHub 侧有 **Push Protection**：命中真实凭据会直接拒推，需先脱敏再推。
+- 发布前必查：① `git status --short` 干净、`git ls-files -o --exclude-standard` 为空（本地无"该进没进"的文件）；② `git grep --text -nE "pass:android|pass:fjdirect|-storepass [A-Za-z]|BEGIN [A-Z ]*PRIVATE KEY|AKID[0-9A-Za-z]{12,}"` 无命中（口令一律走环境变量：`NECR_KEYSTORE_PASS`/`SUBR_KEYSTORE_PASS`/`FJD_KEYSTORE_PASS`/`WZRY_KEYSTORE_PASS`/`FNAF_KEYSTORE_PASS`）；③ `git ls-tree -r -l HEAD` 无二进制/密钥、无单文件 > 2 MB；④ `gh repo view` 确认 `visibility: PUBLIC`。注意 GitHub 侧有 **Push Protection**：命中真实凭据会直接拒推，需先脱敏再推。
 - 根目录说明：公开侧根目录有 `README.md` / `LICENSE` / `.gitignore` / `AGENTS.md` / `CLAUDE.md`；本机根目录另有工具链与模拟器目录，仅本机使用。
