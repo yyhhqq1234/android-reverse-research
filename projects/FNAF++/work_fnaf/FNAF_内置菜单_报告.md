@@ -1,0 +1,343 @@
+# FNAF++ 内置修改菜单 — 逆向与实现报告
+
+> 目标包：`projects/FNAF++/玩具熊的五夜后宫（高清加强版）_1.0.apk`（310,287,323 B，SHA-256 `C4F0282C…E5E1A0D`，**未改动**）
+> 成品包：`projects/FNAF++/work_fnaf/build/fnaf_mod_v9_signed.apk`（309,869,533 B，SHA-256 `897D7A5C…CC7317`，含雷达/ESP + 自定义夜 AI 直写）
+> 签名：本地测试 keystore `work_fnaf/keys/fnaf_test.keystore`（`CN=fj_local_test`，v1+v2+v3）
+> 验证机：MuMu Player 12 · Android 12（SDK 32）· x86_64 · 包名 `com.lostpawplay.fnafplusfanmade` v1.0
+> 日期：2026-12-12 · 状态：**✅ 已完结封存**（菜单 v9 收口，只做复现/验证）
+
+---
+
+## 0. 一句话结论
+
+这个包不是 Unity、不是 IL2CPP，而是 **Clickteam Fusion 2.5 的 Android 运行时**（libGDX 渲染 + Java 解释器 + `res/raw/application.ccn` 游戏数据）。
+所以「内置菜单」不走 il2cpp hook、也不改 `.ccn` 字节码，而是 **在 Java 运行时里反射拿游戏对象树，往计数器上写值**——
+等价于官方的「计数器对象 → 设置值」事件，游戏逻辑与显示同步生效，不需要动资源与 manifest。
+
+已实现并在实机验证：
+
+| 功能 | 实现方式 | 实测 |
+|---|---|---|
+| 电量锁定 100% | 冻结 `Counter 22` / `Counter 26`（= POWER 显示值） | ✅ 整夜 POWER 恒 100，时钟照常前进 |
+| 时间 +1 小时 | `CLOCKS` 计数器 +1 | ✅ 12AM→1AM→2AM，HUD 同步 |
+| 直接拖到 6:00（跳夜） | `CLOCKS` = 6 | ✅ 当夜直接结算，主菜单出现 `CONTINUE NIGHT 2` |
+| AI/移动计时归零（免袭击·实验性） | 14 个移动/动画类计数器钉 0 | ✅ 整夜跑到 6AM 无袭击、无崩溃（副作用：办公室小动画静止） |
+| 计数器 / 全局值 / 对象 三个调试页 | 运行时实时读写 | ✅ 全量枚举 + 单项加减 + 冻结 |
+| **敌人位置雷达（ESP）** | 读 `bonniepoint`/`chicapoint`/`freddypoint` 的 `hoX/hoY`，按最近邻映射到 13 个 `Cam*` 节点，画成小地图 | ✅ 4AM 实测抓到 Chica 从 CAM 2 → CAM 7 |
+| **自定义夜 AI 直写** | 直接写 `FREDDY`/`FREDDY 2`/`FREDDY 3`/`FREDDY 4` 四个计数器（= 四只 AI），面板里一键 20/0 | ✅ 差分测试钉死映射，一键把四个滑块刷成 20 |
+
+---
+
+## 1. 引擎与代码面认定（修正初勘报告）
+
+初勘只写了「Java + libGDX」，这轮把引擎坐实了：
+
+| 证据 | 结论 |
+|---|---|
+| `res/raw/application.ccn` 272,184,337 B，头部 `50 41 4D 55`（`PAMU`）+ 版本 `02 03` | Clickteam Fusion 2.5 **编译后的应用块**（PAMU = 未压缩 Application 块） |
+| `.ccn` 内 UTF-16 明文：`C:\Users\LostPawPlay\Desktop\fnafplus android.mfa`、`Layer.mfx`/`Perspective.mfx`/`Android.mfx`/`MultipleTouch.mfx`、`Five Nights at Freddys Plus`、`LostPawPlay` | 作者工程路径与所用 Fusion 扩展（Layer/Perspective/Android/MultipleTouch） |
+| `classes.dex` 里 `RunLoop/CRun`、`Application/CRunApp`、`Objects/CCounter`、`Values/CRVal`、`Events/CEventProgram`、`Actions/ACT_SETVARG`… 共 636 个非第三方类 | **Fusion Android 运行时本体**（Java 解释器）|
+| `lib/arm64-v8a/libgdx.so` + `libES1/2/3Renderer.so` + `libRuntimeNative.so` | libGDX 渲染 + Fusion 原生支撑层 |
+| `Runtime/MMFRuntime extends android.app.Activity`，`com.lostpawplay.fnafplusfanmade.Main extends MMFRuntime` | 游戏 Activity 基类 |
+| manifest `android:debuggable=true` | 包本身可调试（本轮也顺便用上了） |
+
+**游戏逻辑 = `.ccn` 里编译好的事件程序**，由 `RunLoop/CRun` 解释执行；所有可见数值都是 `Objects/CCounter` 实例或全局值 `CValue`。
+→ 这就是菜单的着力点：**改运行时对象，不改二进制逻辑**。
+
+---
+
+## 2. 运行时数据结构（反射路径，全部实测打通）
+
+```
+Activity(Main)
+  └─ field app : Application.CRunApp          // public
+       ├─ currentFrame : int                  // 帧号（1=菜单, 4=夜晚, 8=6AM结算…）
+       ├─ run : RunLoop.CRun                  // 主循环
+       │    ├─ rhObjectList : Objects.CObject[]   // 全部对象实例（数组长 rhMaxObjects=1000）
+       │    ├─ rhNObjects / rhMaxObjects / rhMaxOI
+       │    └─ rhEvtProg : Events.CEventProgram
+       ├─ getNGlobalValues() : int
+       ├─ getGlobalValueAt(i) : Expressions.CValue     // 全局值（本包只有 2 个）
+       └─ getNGlobalStrings() / getGlobalStringAt(i)
+
+CObject
+  ├─ hoOiList : RunLoop.CObjInfo
+  │     └─ oilName : String        // 对象类型名，如 "Counter 22" / "CLOCKS" / "bonnie2"
+  ├─ hoX / hoY / hoLayer / hoFlags （位置、层级、显示状态）
+  ├─ rov : Values.CRVal            // 可变值（rvValues[] / rvStrings[]）
+  └─ （若为 Objects.CCounter）
+        rsValue : Expressions.CValue   // 计数器显示值 ← 菜单改这里
+        rsMini/rsMaxi/rsFont/rsColor1/2 …
+```
+
+`CValue` 提供 `getInt()/getDouble()/getString()/forceInt()/forceDouble()/forceString()` —— 写入用 `forceInt`/`forceDouble`，
+和 Fusion 的「设置计数器 = X」动作（`CCounter.cpt_*` / `ACT_SETVARG` → `CRunApp.setGlobalValueAt`）走的是同一个对象，因此**写进去立刻被事件程序读到**。
+
+---
+
+## 3. 实测对象/计数器语义表（本包 Night 1–2 采样）
+
+菜单帧（`frame=1`，41 个对象）：`FREDDY` / `FREDDY 2..4` / `bonnie4` / `chicachange` / `FOXYCHANGE` / `nightlevelmegacool` / `customwork` / `PANORAMA EFFECT` / `Counter`(=128) 等 —— 这些是菜单/自定义夜的参数位。
+
+夜晚帧（`frame=4`，约 116–121 个对象，42 个计数器），35 秒两次采样差分：
+
+| 计数器 | 观测 | 判定 |
+|---|---|---|
+| `Counter 22` / `Counter 26` | 95 → 87（与 HUD `POWER: xx%` 同步） | **电量**（两个实例：显示 + 逻辑） |
+| `CLOCKS` | 0 → 1（HUD 12AM → 1AM） | **小时索引 0..6** |
+| `Counter 21` / `Counter 9` / `Counter 6` | +2250 / 35s（≈64/s） | 小时计时器 |
+| `Counter 14` | 1403 → 1374（递减） | 移动/袭击节拍 |
+| `Counter 4/5/8/11/13/15/16/17/18/19/20/23/24` | 夜里多为 0，随动画变化 | 动画/移动计时 |
+| `TabletAnimation`(15) / `leftdooranim`(0) | 静态 | 平板/门动画状态 |
+| `nightlevelmegacool` / `customwork` | 0 | 夜数/自定义夜标记（未深挖） |
+
+> 原始采样：`work_fnaf/notes/dump_menu.txt`、`dump_night_a.txt`、`dump_night_b.txt`（AutoDump 产物，含每个对象的 x/y/可变值）。
+
+---
+
+## 4. 改包方案（为什么这样最省事、最稳）
+
+第三方二改包在 `classes2.dex`（16,460 B）里塞了一个 **插件壳**：`com.mod.plugin.shell.provider.FakeProvider` 等 84 个类，
+manifest 里已登记该 provider（authority `com.lostpawplay.fnafplusfanmade.ghprovider`，`initOrder=101`）。
+
+**关键点：Android 在 `Application.onCreate` 之前就会实例化 manifest 里所有 provider。**
+于是我们直接把 `classes2.dex` 整个换掉，用**同名类**接管这个入口：
+
+```
+FakeProvider.onCreate()
+   └─ MenuHook.install(Application)
+        └─ registerActivityLifecycleCallbacks(...)
+             └─ onActivityResumed: 反射 Activity.app != null（= Fusion 的 Main）
+                  └─ ModMenu.attachTo(getWindow().getDecorView())
+```
+
+好处：
+- **不动 `classes.dex`**（3.7 MB Fusion 运行时一行没改）
+- **不动 `AndroidManifest.xml` / `resources.arsc` / `res/`**（285 MB 资源原封不动）
+- 只换一个 30 KB 的 dex，zip 级替换，回滚 = 换回原 `classes2.dex`
+- 菜单画在 DecorView 上，天然位于 SurfaceView 之上；游戏触摸不受影响（只有面板区域吃点击）
+
+### 4.1 代码结构（`work_fnaf/src/`）
+
+| 文件 | 作用 |
+|---|---|
+| `com/mod/plugin/shell/provider/FakeProvider.java` | 入口（沿用原壳类名/包名），拿 Application → 装 hook |
+| `com/fj/menu/MenuHook.java` | 生命周期回调、首个 Activity 附着、延迟自动 dump（等 runtime 起来再采样） |
+| `com/fj/menu/Fusion.java` | 纯反射桥：字段/CValue/全局值/对象枚举，**零编译期依赖**（不引用游戏类） |
+| `com/fj/menu/ModMenu.java` | 悬浮 UI：MOD 圆钮（可拖动）+ 面板（快捷键 / 计数器 / 全局值 / 对象 四页）+ 冻结引擎 |
+| `com/fj/menu/AutoDump.java` | 把当前帧全量对象、计数器、全局值、可变值写成 `fnaf_dump_<tag>.txt` |
+
+UI 全部用系统 `TextView/LinearLayout/ScrollView` 代码构建，无资源依赖；`dp` 换算、圆角 `GradientDrawable` 现画。
+
+### 4.2 冻结引擎
+
+`Map<对象名, 值>`（全局值用 `Map<index, 值>`），主线程 `Handler` 每 **400 ms** 重放一次：
+枚举 `rhObjectList` → 名字命中 → `rsValue.forceInt(v)`。
+按「对象类型名」做键，所以换帧重建对象后依然有效（帧切换期间名字不存在就自动跳过）。
+
+---
+
+## 5. 构建链（本机可复现）
+
+```powershell
+# 一键：ECJ 编译 → d8 出 dex → zip 手术 → zipalign → apksigner(v1+v2+v3)
+powershell -ExecutionPolicy Bypass -File "D:\APK-Reverse\projects\FNAF++\work_fnaf\build_all.ps1" -Tag v4
+```
+
+| 步骤 | 工具 | 说明 |
+|---|---|---|
+| 编译 | `work_fnaf` 无 JDK，改用 **ECJ 3.33**（`D:\APK-Reverse\.tmp\ecj\ecj.jar`）+ `tools/_unified/jars/android.jar`，`-source 8 -target 8 -bootclasspath` | 本机 `tools/jre` 是 JRE（无 javac）；Adoptium 全量 JDK 下载太慢，ECJ 3 MB 够用 |
+| 转 dex | `d8.bat --min-api 21 --lib android.jar` | 产物 31,472 B |
+| zip 手术 | `work_fnaf/build_apk.py` | 保留原条目压缩方式；**丢弃旧签名**（`META-INF/WXW.SF/.RSA/MANIFEST.MF`，本包是 `CN=by_wxw` 二改签）；替换 `classes2.dex` |
+| 对齐 | `zipalign -f -p 4` | 310 MB，约 20 s |
+| 签名 | `apksigner sign --v1 --v2 --v3` | 口令走环境变量 `FNAF_KEYSTORE_PASS`（本地测试 key，不入库） |
+
+安装：
+```powershell
+adb -s 127.0.0.1:16384 install -r "...\build\fnaf_mod_v4_signed.apk"
+adb -s 127.0.0.1:16384 shell am start -n com.lostpawplay.fnafplusfanmade/com.lostpawplay.fnafplusfanmade.Main
+```
+
+---
+
+## 6. 实测记录（截图在 `work_fnaf/notes/`）
+
+| 截图 | 现场 |
+|---|---|
+| `s1.png` | 原版主菜单，左上出现绿色 `MOD` 钮（证明 overlay 在 SurfaceView 之上） |
+| `s2.png` | 面板首版：`帧 #1 · 对象 41 · 全局 2` |
+| `dump_menu.txt` | 菜单帧 41 个对象全表（`FREDDY`…`customwork`） |
+| `s3.png` | 进 Night 1：`帧 #4 · 对象 118`，POWER 97%、12AM |
+| `s5/s6/s7.png` | 点「电量锁定 100%」：POWER 96→100 并保持；`dump_night_a/b.txt` 差分抓出 `Counter 22/26`、`CLOCKS` |
+| `s8.png` | 「时间 +1 小时」：1AM→2AM，面板 `CLOCKS=2` |
+| `s9.png` | 「直接拖到 6:00」：画面切 `帧 #8`（结算），POWER 冻结仍生效 |
+| `s10.png` | 结算后回主菜单，出现 `CONTINUE NIGHT 2`（跳夜成功的最硬证据） |
+| `s20.png` | 计数器页：全量对象名 + 实时值 + `±1/±10/锁` |
+| `s22.png` | 冻结 16 项（电量+移动计时）+ 时钟自然走到 5AM，POWER 恒 100，无崩溃 |
+| `s23.png` | 该夜跑到 6AM 自然结束（`帧 #8`），说明冻结不破坏结算逻辑 |
+
+`logcat` 全程无 `FATAL EXCEPTION`；`FJMOD` 日志正常输出 attach / dump 信息。
+
+---
+
+## 7. 坑位（下一轮别再踩）
+
+1. **中文路径**：`aapt`/部分工具直接 `Illegal byte sequence`，一律先拷 `D:\APK-Reverse\.tmp\fnaf.apk`（ASCII）再跑。
+2. **本机没有 JDK**：`tools/jre/jdk-21.0.4+7-jre` 只有 JRE；`tools/_unified/bin/javac.exe` 是残件（缺 `lib/jvm.cfg`）。走 ECJ。
+3. **`apksigner` 要 `JAVA_HOME`**；`d8.bat` 同样要。
+4. **adb 在受限 shell 里起不来**（`cannot open %TEMP%\adb.log`），改在普通 pwsh 里跑。
+5. **`apktool d -r` 不还原 manifest**（`Copying raw AndroidManifest.xml`），要看 manifest 用 `aapt dump xmltree`。
+6. **UI 自动化别猜坐标**：`adb shell uiautomator dump /sdcard/ui.xml` + 解析 `bounds` 最稳。本轮一开始点标签页一直「没反应」，实际是 y 取了文字中心上方 11 px，落在按钮外 —— 白折腾两轮。
+7. **面板放在 `mContent` 里比放在 `mPanel` 里更好**：同一套触摸路径，实测一致。
+8. **不要把 `assets/modplugin/*` 当依赖**：换掉 `classes2.dex` 后那个插件壳已经死了，`main/com.mod.plugin.main.apk`（4.9 MB）与 `mod.json`/`mod_config` 现在是死重（可删，本轮保留以求回滚干净）。
+
+---
+
+## 8. 回滚与签名说明
+
+- **原包零改动**：`projects/FNAF++/玩具熊的五夜后宫（高清加强版）_1.0.apk` SHA-256 复核 = `C4F0282CA032D18F86F6DC6F2060CB4B2514BE70A9C52AD8C92DBA8ABE5E1A0D`（与初勘一致）。
+- 回滚 = 重装原包（会因签名不同需先卸载）：`adb uninstall com.lostpawplay.fnafplusfanmade` → 装原 APK。
+- 本包原有签名是 `CN=by_wxw`（二改签），**不能沿用**（无 key），因此另起本地测试签名线 `CN=fj_local_test`；覆盖安装必须先卸载。
+- keystore 与口令仅在本机 `work_fnaf/keys/`，不入库；`build_all.ps1` 读环境变量 `FNAF_KEYSTORE_PASS`（缺省 `CHANGE_ME` 占位）。
+
+---
+
+## 9. 文件清单
+
+```
+projects/FNAF++/work_fnaf/
+├─ FNAF_内置菜单_报告.md          ← 本文件
+├─ build/fnaf_mod_v9_signed.apk   ← 成品（309,869,533 B，v1+v2+v3，含雷达+AI直写）
+├─ build/fnaf_mod_v9_signed.apk.idsig
+├─ build_all.ps1                  ← 一键构建（ECJ→d8→zip→align→sign）
+├─ build_apk.py                   ← zip 手术（换 classes2.dex、剥旧签名）
+├─ src/…                          ← 6 个 Java 源文件（含 EspRadar）
+├─ keys/fnaf_test.keystore        ← 本地测试签名（不入库）
+├─ notes/dump_*.txt               ← 运行时对象全表采样
+├─ notes/s*.png / esp_t*.png      ← 实测截图（含雷达三次采样）
+└─ apktool_out/（已清理）          ← 2026-12-12 收口时删除（328 MB）；
+                                    需要时 `apktool d -f -r --no-debug-info` 从原包重建
+```
+
+---
+
+## 10. 雷达：读取敌人位置并显示（ESP）
+
+### 10.1 原理
+
+FNAF 类游戏的"敌人在哪"在 Fusion 里不是抽象的 AI 状态，而是**三个实体位置标记对象**：
+`bonniepoint` / `chicapoint` / `freddypoint`（`Objects.CActive`）。
+游戏每次判定"某只换房间"，就把对应 point 的 `hoX/hoY` 设成那张摄像头在地图上的坐标——
+也就是说，**读这两个字段就等于读它的房间**。
+
+地图节点也全是对象：`Cam1a / Cam1b / Cam1c / Cam2..Cam10`（13 个），坐标实测：
+
+| 节点 | 坐标 | 节点 | 坐标 |
+|---|---|---|---|
+| CAM 1A | 2761,591 | CAM 6 | 2790,862 |
+| CAM 1B | 3080,705 | CAM 7 | 3232,898 |
+| CAM 1C | 2883,734 | CAM 8 | 2791,992 |
+| CAM 2 | 2885,548 | CAM 9A | 2897,933 |
+| CAM 3 | 3260,538 | CAM 9B | 3055,933 |
+| CAM 4 | 2725,735 | CAM 10 | 3162,992 |
+| CAM 5 | 3224,638 | | |
+
+算法：每个 pin 与全部节点算欧氏距离取最近，`d=0` 表示正好站在那台摄像头的房间；
+面板里同时打印原始 `x,y` 与 `d`，进办公室这类"跑出地图"的情况靠 `d` 变大来识别。
+
+### 10.2 实现
+
+- `EspRadar.java`：自定义 `View`，`onDraw` 里把节点按包围盒等比缩放进 250dp 区域，
+  节点画灰圈 + 名称，pin 画彩点（B 紫 / C 黄 / F 棕 / Foxy 红）+ 连线到最近节点。
+- `ModMenu` 新增「雷达」页：`mTick` 每 400 ms 重采一次并 `invalidate()`，附文本清单与"抓取位置快照到文件"。
+- 另附「房间旗标」一行，直接打出 `bonnie001..bonnie6 / chicachange / FOXYCHANGE / bonnie office` 的实时值。
+
+### 10.3 实测（`notes/esp_t0.png` / `esp_t1.png` / `esp_t2.png`）
+
+| 时刻 | 时钟 | Bonnie | Chica | Freddy |
+|---|---|---|---|---|
+| t0 | 12 AM | CAM 2 @2885,548 | CAM 2 @2885,548 | CAM 2 @2885,548 |
+| t1 | 2 AM | CAM 2 | CAM 2 | CAM 2 |
+| t2 | 4 AM | CAM 2 | **CAM 7 @3232,898** | CAM 2 |
+
+4 AM 那张图上黄色 `C` 点已经落在 CAM 7，并自动连了一条线到 CAM 7 节点——
+**位置是游戏自己改的，雷达只是读**，这就是"读敌人位置并显示"的闭环证据。
+
+### 10.4 Foxy 标定结论（2026-12-12 追加）
+
+**结论：本作没有给 Foxy 做位置对象，Foxy 的"在哪"无法用同一套点对象标定。**
+
+证据链：
+
+1. 夜帧全量对象表（120 个）里只有 `bonniepoint` / `chicapoint` / `freddypoint` 三个位置标记，
+   **没有 `foxypoint`**，也没有任何名字带 `foxy` 的 `CActive`（只有 `FOXYCHANGE` 一个计数器）。
+2. 自定义夜四滑块差分测试证明 `FOXYCHANGE` = **Foxy 的 AI 值镜像**（滑到 20 时 `FOXYCHANGE=20`），
+   不是"跑到第几间房"。
+3. 实机夜战连续采样 5 分钟（`log_state.txt`，86 条 `STATE` 日志，2.5 s 一条）：
+   `FOXYCHANGE` 全程恒为 `5`，可见对象列表里从未出现 Foxy 精灵。
+4. 唯一可能承载 Foxy 表现的是 `Active 23..31` 这一批无名 `CActive`（x≈1053 与 x≈3620 两组，
+   疑似西走廊 / 门前），但采样窗口内无一变为可见，无法反证。
+
+所以雷达页对 Foxy 的做法是**如实显示状态、不编位置**：
+
+```
+X (Foxy) 状态=5  本作无 Foxy 位置对象，只有状态计数
+```
+
+并保留两个标定用按钮（`Foxy 状态 +1` / `归零`）——下次想收尾时：打开监控平板 → 看 `STATE` 日志里
+`vis[...]` 新增了哪个 `Active`，再把那个名字接进雷达即可（判定条件已经具备：`CRSpr.rsFlags & 0x20` 可见位）。
+
+> 顺带修掉一个坑：早期的 `*point` 曾被误判成"未显示"，因为它们是纯逻辑标记、`rsFlags` 可见位恒为 0。
+> 现在点对象只按坐标判定"是否就位"，可见位只用于精灵类对象。
+
+---
+
+## 11. 自定义夜 AI 直写（已闭环）
+
+### 11.1 差分标定法
+
+自定义夜四个卡片下面各有一个数字，之前只能靠点 ▲ 一下一下加。为了知道**哪个计数器就是那只怪的 AI**，
+用"改一个、看一个"的差分法（每步都在同一屏内可观测，不用猜）：
+
+| 步骤 | 写的计数器 | 结果（屏幕上） | 判定 |
+|---|---|---|---|
+| 基线 | — | FREDDY 0 / BONNIE 0 / CHICA 0 / FOXY 0 | — |
+| ① | `FREDDY 2` = 20 | **BONNIE = 20**（`bonnie4` 同步变 20） | `FREDDY 2` → Bonnie |
+| ② | `FREDDY 3` = 20 | **CHICA = 20**（`chicachange` 同步变 20） | `FREDDY 3` → Chica |
+| ③ | `FREDDY 4` = 20 | **FOXY = 20**（`FOXYCHANGE` 同步变 20） | `FREDDY 4` → Foxy |
+| ④ | `FREDDY` = 21 | **FREDDY = 21** | `FREDDY` → Freddy |
+
+**映射表（写死进菜单）：**
+
+| 计数器 | 对应 | 备注 |
+|---|---|---|
+| `FREDDY` | Freddy | 直接显示，未做 20 上限钳制（写 21 就显示 21） |
+| `FREDDY 2` | Bonnie | 同步镜像到 `bonnie4` |
+| `FREDDY 3` | Chica | 同步镜像到 `chicachange` |
+| `FREDDY 4` | Foxy | 同步镜像到 `FOXYCHANGE` |
+
+### 11.2 实现
+
+```java
+private static final String[] AI_SLIDERS = {"FREDDY", "FREDDY 2", "FREDDY 3", "FREDDY 4"};
+// 快捷键页两个按钮：循环 counterSet(o, 20) / counterSet(o, 0)
+```
+
+### 11.3 实测
+
+`notes/ai_all20.png`：点一下「自定义夜 AI 全 20」，面板关掉后四个卡片全部 `20`——
+一次写完，不用再点 80 下箭头。
+
+> 未闭环的一点：`BEGIN>>` 在模拟器上点不动（BACK、箭头、滑块的点击都正常，只有 BEGIN 不响应，
+> 多种按法/多点扫描都试过）。怀疑该扇页的 BEGIN 事件在二改包里没接上（或对输入有额外判定）。
+> 与 AI 直写本身无关——直写已经用"滑块数字实时变化"验证到位。
+
+---
+
+## 12. 下一步（可选）
+
+1. **夜数直改**：`nightlevelmegacool` / `customwork` 语义未验，摸清后可做「一键跳到第 N 夜 / 解锁自定义夜」。
+2. **真·免袭击**：目前是钉死移动/动画计时（实测整夜无袭击）。若要更彻底，可在 `Jumpscare` 对象出现瞬间置 `hoFlags` 隐藏，或直接改 `.ccn` 里的 AI 初值。
+3. **菜单美化**：现在纯 `TextView` 拼装，可换 `GradientDrawable` 卡片 + 分组折叠；顺手把「冻结项」做成可点删除列表。
+4. **自定义夜 AI**：菜单帧的 `FREDDY`/`FREDDY 2..4` 疑似四只的 AI 数值，可在自定义夜页面直接写 0/20。
+5. **瘦包**：删 `assets/modplugin/`（4.9 MB 死重）+ 去掉未用 ABI，能压 ~10 MB。

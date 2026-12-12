@@ -1,10 +1,10 @@
 # 安卓逆向项目集
 
-Android 逆向分析与改包研究的工作区。当前 **9 个项目**：5 个已完结封存、4 条活跃开发线，共用一套工具链。
+Android 逆向分析与改包研究的工作区。当前 **9 个项目**：6 个已完结封存、3 条活跃开发线，共用一套工具链。
 仓库（PUBLIC，MIT）收录**文本产物**——研究文档、自研脚本、反编译/解包树，判据是「文本 + 单文件 ≤ 2 MB」；APK / 密钥 / 二进制不入库。
 
 - 公开仓库：<https://github.com/yyhhqq1234/android-reverse-research>（`main`）
-- 当前入库：**438 个文件 / 37 篇 markdown**（全文本；活跃项目的 `work_*` 工作区在本机未入库，见 [仓库边界](#仓库边界)）
+- 当前入库：**456 个文件 / 39 篇 markdown**（全文本；活跃项目的 `work_*` 工作区在本机未入库，见 [仓库边界](#仓库边界)）
 
 ---
 
@@ -15,7 +15,7 @@ Android 逆向分析与改包研究的工作区。当前 **9 个项目**：5 个
 | **DickCat** | `com.DickCat.chat` 3.0.3 | Flutter 3.x AOT（`libapp.so`）+ 腾讯云 IM | 🔧 **活跃** |
 | **DZMM** | `com.dzmm.app` 1.1.5 | Kotlin/Java + WebView 混合壳 + ECDSA 域名清单 | 🔧 **活跃** |
 | **TXBM** | `com.pinkcore.tkfm.erolabt.offline.growth` 修复2.0 | Unity IL2CPP + 爱加密 AppGuard | 🔧 **活跃**（已收口，菜单迭代中） |
-| **FNAF++** | `com.lostpawplay.fnafplusfanmade` 1.0 | Java + libGDX（资源重包）+ 内嵌 mod 插件框架 | 🆕 **新接**（初勘完成） |
+| **FNAF++** | `com.lostpawplay.fnafplusfanmade` 1.0 | **Clickteam Fusion 2.5** Android 运行时（`application.ccn` 数据 + Java 解释器）+ libGDX 渲染 | ✅ **已完结**（内置菜单 v9） |
 | **BREM** | 别惹恶魔 | 纯 smali 改包 | ✅ **已完结** |
 | **GRANNY** | `com.dvloper.granny.clone` 1.7.0 | Unity 2018.2 **Mono** + dnlib 改 IL | ✅ **已完结** |
 | **NECR** | Necromancer | Unity IL2CPP + 360 DynCryptor 企业壳 | ✅ **已完结封存** |
@@ -37,7 +37,7 @@ Android 逆向分析与改包研究的工作区。当前 **9 个项目**：5 个
 │   ├── DickCat/                    # 活跃：3.0.3 原包 + 解包/反编译树 + work_dickcat + 角色卡创作
 │   ├── DZMM/                       # 活跃：1.1.5 原包 + work_dzmm（apktool/jadx/web_js + 2 份报告）
 │   ├── TXBM/                       # 活跃：修复2.0 原包 + work_txbm（dump/build/src + 6 份报告）
-│   ├── FNAF++/                     # 新接：1.0 原包 + 解包树 + FNAF_初勘报告.md
+│   ├── FNAF++/                     # 完结：1.0 原包 + work_fnaf（内置菜单报告 + 源码 + 构建脚本）
 │   ├── BREM/                       # 完结：原包 + 最终包 + 说明.txt
 │   ├── GRANNY/                     # 完结：原包 + work_granny（结项报告 + dnlib 补丁脚本 + 成品）
 │   ├── NECR/                       # 完结：原包 + work_necr（4 份报告 + release_stable）
@@ -55,7 +55,7 @@ Android 逆向分析与改包研究的工作区。当前 **9 个项目**：5 个
 
 ## 活跃项目
 
-四个活跃项目的 `work_*` 工作区**只在本机**（未纳入版本控制，体积与敏感度都不适合入库）。
+三个活跃项目的 `work_*` 工作区**只在本机**（未纳入版本控制，体积与敏感度都不适合入库）。
 > 下表中的文件链接**仅在本机工作区有效**；公开仓库里这些路径不存在，属预期（活跃线尚未入库）。
 
 ### DickCat — `com.DickCat.chat` 3.0.3 🔧
@@ -96,18 +96,6 @@ Unity 2022.3.62f2 IL2CPP + 爱加密 AppGuard：原包 `libil2cpp.so` 91 MB 有 
 - 成品：`work_txbm/build/txbm_menu_signed.apk`（380,629,959 B，v1+v2+v3）
 - 待续：菜单 UI 扩展、作弊检测压制；`frida` 对本包不可用（Houdini 下 arm64 server 段错误），只能走「重打包 + 自带 arm64 .so」。
 
-### FNAF++ — 玩具熊的五夜后宫 高清加强版 1.0 🆕
-
-310,287,323 B，`com.lostpawplay.fnafplusfanmade`，minSdk 19 / targetSdk 31，4 ABI 齐全。
-Java + **libGDX**（`libgdx.so` + `libES1/2/3Renderer.so` + `libRuntimeNative.so`），无 Unity/IL2CPP；
-285 MB 资源全在 `res/`。签名 `CN=by_wxw` —— **本身就是第三方重签的二改包**。
-
-最大发现：`assets/modplugin/` 带一套别人的插件宿主 —— `loader`(138 KB) + `main`(`com.mod.plugin.main` v1.4.4, 4.9 MB) +
-`mod.json`(34 B) + `mod_config`(1,301 B)，后两者为混淆字节流（单字节 XOR / 词表重复钥 / 单字节加减全试过，未破）。
-
-- 必读：[`FNAF_初勘报告.md`](projects/FNAF++/FNAF_初勘报告.md)（指纹 / 体积构成 / 插件框架 / 加密面试探 / 三条路 / 雷区）
-- 下一步：反编译 loader dex 定位 `mod_config` 解密例程 → 剥掉插件框架做干净基线。
-
 ---
 
 ## 完结项目（封存，只做复现/验证）
@@ -119,6 +107,7 @@ Java + **libGDX**（`libgdx.so` + `libES1/2/3Renderer.so` + `libRuntimeNative.so
 | **NECR** Necromancer | 去壳拼图 + P1–P4 补丁（金币 9999 / 钻石 ×1024 / IAP 绕过 / 文本等长替换），`release_stable` v19 在用 | [`00_准备状态_必读.md`](projects/NECR/work_necr/00_准备状态_必读.md) · [`NECR_IL2CPP改包报告.md`](projects/NECR/work_necr/NECR_IL2CPP改包报告.md) |
 | **SUBR** 自研 IL2CPP 靶标 | 静态审计 + JNI 改包链闭环（native → zip surgery → zipalign → apksigner → 装机） | [`REPORT.md`](projects/SUBR/REPORT.md) · [`STATIC_AUDIT_20261003.md`](projects/SUBR/STATIC_AUDIT_20261003.md) · [`esp_mod/STATUS.md`](projects/SUBR/esp_mod/STATUS.md) |
 | **WZRY** 王者荣耀离线测试版 | Mono.Cecil 补丁器挂 `WzFix` 到战斗更新链，运行期改写 databin 与演员属性；基线包 `_unpacked/build/wzry-v45.apk` | [`INDEX.md`](projects/WZRY/_unpacked/INDEX.md) · [`README-WZRY.md`](projects/WZRY/_unpacked/README-WZRY.md) · [`DUMP-REPORT.md`](projects/WZRY/_unpacked/DUMP-REPORT.md) |
+| **FNAF++** 玩具熊的五夜后宫 高清加强版 1.0 | 打穿 **Clickteam Fusion 2.5 Android 运行时**，用反射直控对象树做出内置修改菜单：电量锁定 / 时间 +1h / 直达 6AM / 免袭击 / 敌人位置雷达（`bonniepoint`×Cam 节点最近邻）/ 自定义夜 AI 直写；成品 `work_fnaf/build/fnaf_mod_v9_signed.apk`（309,869,533 B，v1+v2+v3），MuMu/Android12 实测 | [`FNAF_内置菜单_报告.md`](projects/FNAF++/work_fnaf/FNAF_内置菜单_报告.md) · [`FNAF_初勘报告.md`](projects/FNAF++/FNAF_初勘报告.md)（历史留档） |
 
 ---
 
@@ -152,7 +141,7 @@ CE 接法见 [`tools/connect-ceserver.ps1`](tools/connect-ceserver.ps1)。
 - 素材与仿真：`*.png/*.jpg/*.webp/*.ttf/*.otf/*.tar/*.assets/*.resource/*.vdi/*.pcap/*.npk/*.wpk/*.fsb`
 - 第三方发行树：`tools/{platform-tools,build-tools-win,jadx,jre,installers,MuMu Player 12}`、`tools/_unified/{bin,jars}`、`vendor/`（Cpp2IL / dnlib 本地工具）
 - 本地运行态：`.agent-teams/`、`storages/`、`configs/reverse-hybrid/`、`.dsh-kitty/`
-- 活跃项目工作区：`projects/{DickCat,DZMM,TXBM,FNAF++}/` 全量未入库；DickCat 的 `mitm/`、`crypto/`、`replay_*.json` 属敏感材料，**永不入库**
+- 活跃项目工作区：`projects/{DickCat,DZMM,TXBM}/` 全量未入库；DickCat 的 `mitm/`、`crypto/`、`replay_*.json` 属敏感材料，**永不入库**
 
 ## 敏感信息处理
 

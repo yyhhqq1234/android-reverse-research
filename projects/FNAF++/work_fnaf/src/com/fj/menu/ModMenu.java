@@ -1,0 +1,909 @@
+package com.fj.menu;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** In-game overlay menu: live inspection + value editing of the Fusion runtime. */
+public final class ModMenu {
+
+    private static final String TAG = "FJMOD";
+    private static final int BG = 0xE6101418;
+    private static final int FG = 0xFFE8F6FF;
+    private static final int ACCENT = 0xFF00E5A0;
+    private static final int DIM = 0xFF8FA3B0;
+    private static final int BTN = 0xFF23303A;
+
+    /** Known FNAF++ object names (from runtime dumps). */
+    private static final String[] POWER_OBJS = {"Counter 22", "Counter 26"};
+    private static final String CLOCK_OBJ = "CLOCKS";
+    private static final String[] AI_TIMER_OBJS = {
+            "Counter 4", "Counter 5", "Counter 8", "Counter 11", "Counter 13",
+            "Counter 15", "Counter 16", "Counter 17", "Counter 18", "Counter 19",
+            "Counter 20", "Counter 23", "Counter 24", "Counter 14"
+    };
+    private static final String[] HOUR_TIMER_OBJS = {"Counter 21", "Counter 9", "Counter 6", "Counter 10"};
+    /** Custom Night sliders (verified by differential test 2026-12-12):
+     *  FREDDY -> Freddy, FREDDY 2 -> Bonnie, FREDDY 3 -> Chica, FREDDY 4 -> Foxy. */
+    private static final String[] AI_SLIDERS = {"FREDDY", "FREDDY 2", "FREDDY 3", "FREDDY 4"};
+    private static final String FOXY_STATE = "FOXYCHANGE";
+
+    private final Activity mActivity;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+
+    private FrameLayout.LayoutParams mButtonLp;
+    private TextView mButton;
+    private LinearLayout mPanel;
+    private LinearLayout mContent;
+    private TextView mHint;
+    private TextView[] mTabs;
+    private String[] mTabNames;
+    private ScrollView mScroll;
+
+    private int mTab = 0;
+    private boolean mAttached;
+    private TextView mQuickStats;
+    private EspRadar mRadar;
+    private TextView mEspLines;
+    private TextView mEspFlags;
+
+    private final Map<String, Double> mFreeze = new LinkedHashMap<String, Double>();
+    private final Map<Integer, Double> mFreezeG = new LinkedHashMap<Integer, Double>();
+
+    private String mLastHint = "";
+
+    ModMenu(Activity activity) {
+        mActivity = activity;
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    void attachTo(ViewGroup decor) {
+        if (mAttached && mPanel != null && mPanel.getParent() == decor) {
+            return;
+        }
+        build(decor);
+        mAttached = true;
+        mHandler.removeCallbacks(mTick);
+        mHandler.post(mTick);
+        mHandler.removeCallbacks(mStateLog);
+        mHandler.postDelayed(mStateLog, 3000);
+    }
+
+    void detach() {
+        mHandler.removeCallbacks(mTick);
+        mAttached = false;
+        try {
+            if (mPanel != null && mPanel.getParent() != null) {
+                ((ViewGroup) mPanel.getParent()).removeView(mPanel);
+            }
+            if (mButton != null && mButton.getParent() != null) {
+                ((ViewGroup) mButton.getParent()).removeView(mButton);
+            }
+        } catch (Throwable ignored) {
+        }
+        mPanel = null;
+        mButton = null;
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    private int dp(float v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
+                mActivity.getResources().getDisplayMetrics());
+    }
+
+    private GradientDrawable bg(int color, float radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    private TextView tv(String text, float size, int color, boolean bold) {
+        TextView t = new TextView(mActivity);
+        t.setText(text);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) {
+            t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        }
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(mActivity);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setPadding(0, dp(2), 0, dp(2));
+        return l;
+    }
+
+    private TextView btn(String label, final Runnable action) {
+        TextView b = tv(label, 11, FG, false);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(6), dp(4), dp(6), dp(4));
+        b.setBackground(bg(BTN, dp(4)));
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                try {
+                    action.run();
+                } catch (Throwable t) {
+                    Log.e(TAG, "action", t);
+                }
+            }
+        });
+        return b;
+    }
+
+    private View wideBtn(String label, final Runnable action) {
+        TextView b = btn(label, action);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(3);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void build(ViewGroup decor) {
+        mButton = tv("MOD", 12, Color.BLACK, true);
+        mButton.setGravity(Gravity.CENTER);
+        mButton.setBackground(bg(ACCENT, dp(20)));
+        mButtonLp = new FrameLayout.LayoutParams(dp(52), dp(30));
+        mButtonLp.gravity = Gravity.TOP | Gravity.LEFT;
+        mButtonLp.leftMargin = dp(8);
+        mButtonLp.topMargin = dp(64);
+        mButton.setAlpha(0.75f);
+        mButton.setOnTouchListener(new View.OnTouchListener() {
+            private float downX, downY;
+            private int startLeft, startTop;
+            private boolean moved;
+
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = e.getRawX();
+                        downY = e.getRawY();
+                        startLeft = mButtonLp.leftMargin;
+                        startTop = mButtonLp.topMargin;
+                        moved = false;
+                        v.setAlpha(1f);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = e.getRawX() - downX;
+                        float dy = e.getRawY() - downY;
+                        if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) {
+                            moved = true;
+                        }
+                        if (moved) {
+                            mButtonLp.leftMargin = startLeft + (int) dx;
+                            mButtonLp.topMargin = startTop + (int) dy;
+                            mButton.setLayoutParams(mButtonLp);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        v.setAlpha(0.75f);
+                        if (!moved) {
+                            togglePanel();
+                        }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        v.setAlpha(0.75f);
+                        return true;
+                }
+                return false;
+            }
+        });
+        decor.addView(mButton, mButtonLp);
+
+        mPanel = new LinearLayout(mActivity);
+        mPanel.setOrientation(LinearLayout.VERTICAL);
+        mPanel.setBackground(bg(BG, dp(10)));
+        mPanel.setPadding(dp(10), dp(8), dp(10), dp(8));
+        mPanel.setVisibility(View.GONE);
+
+        LinearLayout head = row();
+        head.addView(tv("FNAF++ MOD", 13, ACCENT, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(btn("×", new Runnable() {
+            public void run() {
+                mPanel.setVisibility(View.GONE);
+            }
+        }));
+        mPanel.addView(head);
+
+        mHint = tv("", 10, DIM, false);
+        mHint.setPadding(0, dp(2), 0, dp(4));
+        mPanel.addView(mHint);
+
+        String[] names = {"快捷键", "雷达", "计数器", "全局值", "对象"};
+        mTabNames = names;
+
+        mScroll = new ScrollView(mActivity);
+        mContent = new LinearLayout(mActivity);
+        mContent.setOrientation(LinearLayout.VERTICAL);
+        mScroll.addView(mContent, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mPanel.addView(mScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(430)));
+
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(360),
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.gravity = Gravity.TOP | Gravity.LEFT;
+        plp.leftMargin = dp(8);
+        plp.topMargin = dp(100);
+        decor.addView(mPanel, plp);
+    }
+
+    private void togglePanel() {
+        if (mPanel == null) {
+            return;
+        }
+        boolean show = mPanel.getVisibility() != View.VISIBLE;
+        mPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            rebuild();
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    private Object app() {
+        return Fusion.app(mActivity);
+    }
+
+    private static String fmt(double v) {
+        if (v == Math.rint(v)) {
+            return String.valueOf((long) v);
+        }
+        return String.format("%.2f", v);
+    }
+
+    private void setTabStyle() {
+        for (int i = 0; i < mTabs.length; i++) {
+            boolean on = i == mTab;
+            mTabs[i].setBackground(bg(on ? ACCENT : BTN, dp(4)));
+            mTabs[i].setTextColor(on ? Color.BLACK : FG);
+        }
+    }
+
+    private void rebuild() {
+        if (mPanel == null || mContent == null) {
+            return;
+        }
+        mContent.removeAllViews();
+        // tab bar lives inside the scroll content so it shares the proven touch path
+        mTabs = new TextView[mTabNames.length];
+        LinearLayout tabs = row();
+        for (int i = 0; i < mTabNames.length; i++) {
+            final int idx = i;
+            mTabs[i] = btn(mTabNames[i], new Runnable() {
+                public void run() {
+                    mTab = idx;
+                    rebuild();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) {
+                lp.leftMargin = dp(4);
+            }
+            tabs.addView(mTabs[i], lp);
+        }
+        mContent.addView(tabs, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        setTabStyle();
+        switch (mTab) {
+            case 0:
+                buildQuickTab();
+                break;
+            case 1:
+                buildEspTab();
+                break;
+            case 2:
+                buildCounterTab();
+                break;
+            case 3:
+                buildGlobalTab();
+                break;
+            default:
+                buildObjectTab();
+                break;
+        }
+        mScroll.scrollTo(0, 0);
+    }
+
+    private Fusion.Obj find(String name) {
+        Object app = app();
+        return app == null ? null : Fusion.findObject(app, name);
+    }
+
+    private int valueOf(String name) {
+        Fusion.Obj o = find(name);
+        if (o != null && o.counter) {
+            return Fusion.counterGet(o);
+        }
+        Double d = mFreeze.get(name);
+        return d == null ? -1 : d.intValue();
+    }
+
+    private void freezeValue(String name, double v) {
+        mFreeze.put(name, Double.valueOf(v));
+        Fusion.Obj o = find(name);
+        if (o != null && o.counter) {
+            Fusion.counterSet(o, v);
+        }
+    }
+
+    private void buildQuickTab() {
+        Object app = app();
+        if (app == null) {
+            mContent.addView(tv("Fusion app 未就绪", 11, DIM, false));
+            return;
+        }
+
+        mQuickStats = tv("", 11, FG, true);
+        mContent.addView(mQuickStats);
+        refreshQuickStats();
+
+        mContent.addView(wideBtn("电量锁定 100%", new Runnable() {
+            public void run() {
+                for (String n : POWER_OBJS) {
+                    freezeValue(n, 100);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("解除电量锁定", new Runnable() {
+            public void run() {
+                for (String n : POWER_OBJS) {
+                    mFreeze.remove(n);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("时间 +1 小时", new Runnable() {
+            public void run() {
+                int h = valueOf(CLOCK_OBJ);
+                Fusion.Obj o = find(CLOCK_OBJ);
+                if (o != null) {
+                    Fusion.counterSet(o, h + 1);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("直接拖到 6:00 (CLOCKS=6)", new Runnable() {
+            public void run() {
+                Fusion.Obj o = find(CLOCK_OBJ);
+                if (o != null) {
+                    Fusion.counterSet(o, 6);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("清空 CLOCKS 冻结", new Runnable() {
+            public void run() {
+                mFreeze.remove(CLOCK_OBJ);
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("AI/移动计时归零 (免袭击·实验性)", new Runnable() {
+            public void run() {
+                for (String n : AI_TIMER_OBJS) {
+                    freezeValue(n, 0);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("解除袭击冻结", new Runnable() {
+            public void run() {
+                for (String n : AI_TIMER_OBJS) {
+                    mFreeze.remove(n);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("冻结小时计时器", new Runnable() {
+            public void run() {
+                for (String n : HOUR_TIMER_OBJS) {
+                    freezeValue(n, valueOf(n) < 0 ? 0 : valueOf(n));
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("清空全部冻结 (" + mFreeze.size() + ")", new Runnable() {
+            public void run() {
+                mFreeze.clear();
+                mFreezeG.clear();
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("自定义夜 AI 全 20", new Runnable() {
+            public void run() {
+                for (String n : AI_SLIDERS) {
+                    Fusion.Obj o = find(n);
+                    if (o != null && o.counter) {
+                        Fusion.counterSet(o, 20);
+                    }
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("自定义夜 AI 全 0", new Runnable() {
+            public void run() {
+                for (String n : AI_SLIDERS) {
+                    Fusion.Obj o = find(n);
+                    if (o != null && o.counter) {
+                        Fusion.counterSet(o, 0);
+                    }
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("导出对象表到文件", new Runnable() {
+            public void run() {
+                AutoDump.run(mActivity, "manual");
+                mLastHint = "已导出 fnaf_dump_manual.txt";
+                rebuild();
+            }
+        }));
+    }
+
+    /* ---------------- ESP / radar ---------------- */
+
+    private static final String[][] PIN_DEFS = {
+            {"bonniepoint", "B", "Bonnie", "0xFFB388FF"},
+            {"chicapoint", "C", "Chica", "0xFFFFD54F"},
+            {"freddypoint", "F", "Freddy", "0xFFA1887F"},
+    };
+
+    private boolean isCamNode(String name) {
+        if (name == null || name.length() < 4 || !name.startsWith("Cam")) {
+            return false;
+        }
+        char c = name.charAt(3);
+        return c >= '0' && c <= '9';
+    }
+
+    private List<EspRadar.Node> gatherNodes(Object app) {
+        List<EspRadar.Node> out = new ArrayList<EspRadar.Node>();
+        List<Fusion.Obj> all = Fusion.objects(app);
+        for (int i = 0; i < all.size(); i++) {
+            Fusion.Obj o = all.get(i);
+            if (!isCamNode(o.name)) {
+                continue;
+            }
+            EspRadar.Node n = new EspRadar.Node();
+            n.name = o.name.replace("Cam", "CAM ").toUpperCase();
+            n.x = Fusion.intField(o.raw, "hoX");
+            n.y = Fusion.intField(o.raw, "hoY");
+            out.add(n);
+        }
+        return out;
+    }
+
+    private List<EspRadar.Pin> gatherPins(Object app, List<EspRadar.Node> nodes) {
+        List<EspRadar.Pin> out = new ArrayList<EspRadar.Pin>();
+        List<Fusion.Obj> all = Fusion.objects(app);
+        for (int i = 0; i < all.size(); i++) {
+            Fusion.Obj o = all.get(i);
+            String label = null;
+            String color = null;
+            for (int k = 0; k < PIN_DEFS.length; k++) {
+                if (PIN_DEFS[k][0].equals(o.name)) {
+                    label = PIN_DEFS[k][1];
+                    color = PIN_DEFS[k][3];
+                    break;
+                }
+            }
+            if (label == null && o.name.toLowerCase().contains("foxy") && o.raw.getClass().getSimpleName().endsWith("CActive")) {
+                label = "X";
+                color = "0xFFFF5252";
+            }
+            if (label == null) {
+                continue;
+            }
+            EspRadar.Pin p = new EspRadar.Pin();
+            p.name = o.name;
+            p.label = label;
+            p.x = Fusion.intField(o.raw, "hoX");
+            p.y = Fusion.intField(o.raw, "hoY");
+            p.color = (int) Long.parseLong(color.substring(2), 16);
+            // 位置标记对象（*point）从不参与绘制，rsFlags 可见位恒为 0，
+            // 因此这里只按坐标判定"是否就位"。
+            p.hidden = (p.x == 0 && p.y == 0);
+            int bd = Integer.MAX_VALUE;
+            for (int k = 0; k < nodes.size(); k++) {
+                EspRadar.Node n = nodes.get(k);
+                int dx = n.x - p.x;
+                int dy = n.y - p.y;
+                int d = dx * dx + dy * dy;
+                if (d < bd) {
+                    bd = d;
+                    p.nearest = n.name;
+                }
+            }
+            p.dist = bd == Integer.MAX_VALUE ? -1 : (int) Math.sqrt((double) bd);
+            out.add(p);
+        }
+        return out;
+    }
+
+    private void buildEspTab() {
+        Object app = app();
+        if (app == null) {
+            mContent.addView(tv("Fusion app 未就绪", 11, DIM, false));
+            return;
+        }
+        mRadar = new EspRadar(mActivity);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(250));
+        rlp.topMargin = dp(2);
+        mContent.addView(mRadar, rlp);
+
+        mEspLines = tv("", 11, FG, true);
+        mEspLines.setPadding(0, dp(4), 0, 0);
+        mContent.addView(mEspLines);
+
+        mEspFlags = tv("", 10, DIM, false);
+        mContent.addView(mEspFlags);
+
+        mContent.addView(wideBtn("抓取位置快照到文件", new Runnable() {
+            public void run() {
+                AutoDump.run(mActivity, "esp");
+                mLastHint = "已导出 fnaf_dump_esp.txt";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("Foxy 状态 +1（标定用）", new Runnable() {
+            public void run() {
+                Fusion.Obj o = find(FOXY_STATE);
+                if (o != null && o.counter) {
+                    Fusion.counterSet(o, Fusion.counterGet(o) + 1);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("Foxy 状态归零", new Runnable() {
+            public void run() {
+                Fusion.Obj o = find(FOXY_STATE);
+                if (o != null && o.counter) {
+                    Fusion.counterSet(o, 0);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("清空快照标记", new Runnable() {
+            public void run() {
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        refreshEsp();
+    }
+
+    private void refreshEsp() {
+        Object app = app();
+        if (app == null || mRadar == null) {
+            return;
+        }
+        List<EspRadar.Node> nodes = gatherNodes(app);
+        List<EspRadar.Pin> pins = gatherPins(app, nodes);
+        mRadar.setData(nodes, pins);
+
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < pins.size(); i++) {
+            EspRadar.Pin p = pins.get(i);
+            if (i > 0) {
+                sb.append('\n');
+            }
+            sb.append(p.label).append(" (").append(p.name).append(")  ")
+                    .append(p.hidden ? "未就位" : p.nearest + "  d=" + p.dist)
+                    .append("  @").append(p.x).append(',').append(p.y);
+        }
+        if (pins.isEmpty()) {
+            sb.append("当前帧没有位置标记对象");
+        }
+        Fusion.Obj fx = Fusion.findObject(app, FOXY_STATE);
+        if (fx != null && fx.counter) {
+            sb.append("\nX (Foxy) 状态=").append(Fusion.counterGet(fx))
+                    .append("  本作无 Foxy 位置对象，只有状态计数");
+        }
+        if (!sb.toString().equals(mEspLines.getText().toString())) {
+            mEspLines.setText(sb.toString());
+        }
+
+        StringBuilder fl = new StringBuilder("房间旗标: ");
+        String[] flags = {"bonnie001", "bonnie2", "bonnie3", "bonnie4", "bonnie5", "bonnie6",
+                "chicachange", "FOXYCHANGE", "bonnie office"};
+        boolean any = false;
+        for (int i = 0; i < flags.length; i++) {
+            Fusion.Obj o = Fusion.findObject(app, flags[i]);
+            if (o == null) {
+                continue;
+            }
+            any = true;
+            if (o.counter) {
+                fl.append(flags[i]).append('=').append(Fusion.counterGet(o)).append("  ");
+            } else {
+                fl.append(flags[i]).append("@")
+                        .append(Fusion.intField(o.raw, "hoX")).append(',')
+                        .append(Fusion.intField(o.raw, "hoY")).append("  ");
+            }
+        }
+        if (!any) {
+            fl.append("无");
+        }
+        if (!fl.toString().equals(mEspFlags.getText().toString())) {
+            mEspFlags.setText(fl.toString());
+        }
+    }
+
+    private void refreshQuickStats() {        if (mQuickStats == null) {
+            return;
+        }
+        int p = valueOf(POWER_OBJS[0]);
+        int c = valueOf(CLOCK_OBJ);
+        int ai = valueOf("Counter 14");
+        String s = "POWER=" + (p < 0 ? "-" : String.valueOf(p))
+                + "   CLOCKS=" + (c < 0 ? "-" : String.valueOf(c))
+                + "   移动计时=" + (ai < 0 ? "-" : String.valueOf(ai))
+                + (mFreeze.isEmpty() ? "" : "   冻结" + mFreeze.size());
+        if (!s.equals(mQuickStats.getText().toString())) {
+            mQuickStats.setText(s);
+        }
+    }
+
+    private void buildCounterTab() {        Object app = app();
+        if (app == null) {
+            return;
+        }
+        List<Fusion.Obj> all = Fusion.objects(app);
+        int shown = 0;
+        for (int i = 0; i < all.size(); i++) {
+            final Fusion.Obj o = all.get(i);
+            if (!o.counter) {
+                continue;
+            }
+            shown++;
+            final LinearLayout r = row();
+            Double fr = mFreeze.get(o.name);
+            TextView name = tv(o.name, 11, fr != null ? ACCENT : FG, false);
+            r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            final TextView val = tv(fr != null ? fmt(fr.doubleValue()) : String.valueOf(Fusion.counterGet(o)),
+                    11, fr != null ? ACCENT : FG, true);
+            val.setGravity(Gravity.RIGHT);
+            val.setPadding(0, 0, dp(6), 0);
+            r.addView(val, new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
+            r.addView(btn("-10", new Runnable() {
+                public void run() {
+                    Fusion.counterSet(o, Fusion.counterGet(o) - 10);
+                    mFreeze.remove(o.name);
+                    rebuild();
+                }
+            }));
+            r.addView(btn("-1", new Runnable() {
+                public void run() {
+                    Fusion.counterSet(o, Fusion.counterGet(o) - 1);
+                    mFreeze.remove(o.name);
+                    rebuild();
+                }
+            }));
+            r.addView(btn("+1", new Runnable() {
+                public void run() {
+                    Fusion.counterSet(o, Fusion.counterGet(o) + 1);
+                    mFreeze.remove(o.name);
+                    rebuild();
+                }
+            }));
+            r.addView(btn("+10", new Runnable() {
+                public void run() {
+                    Fusion.counterSet(o, Fusion.counterGet(o) + 10);
+                    mFreeze.remove(o.name);
+                    rebuild();
+                }
+            }));
+            final String nm = o.name;
+            r.addView(btn(fr == null ? "锁" : "解锁", new Runnable() {
+                public void run() {
+                    if (mFreeze.containsKey(nm)) {
+                        mFreeze.remove(nm);
+                    } else {
+                        mFreeze.put(nm, Double.valueOf(Fusion.counterGet(o)));
+                    }
+                    rebuild();
+                }
+            }));
+            mContent.addView(r);
+        }
+        if (shown == 0) {
+            mContent.addView(tv("当前帧没有计数器（菜单帧或无对象）", 10, DIM, false));
+        }
+    }
+
+    private void buildGlobalTab() {
+        Object app = app();
+        if (app == null) {
+            return;
+        }
+        int n = Fusion.globalCount(app);
+        for (int i = 0; i < n; i++) {
+            final int gi = i;
+            final LinearLayout r = row();
+            r.addView(tv("G" + i + " = " + Fusion.globalGet(app, i), 11, FG, false),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            r.addView(btn("-1", new Runnable() {
+                public void run() {
+                    Fusion.globalSet(app(), gi, Fusion.globalGet(app(), gi) - 1);
+                    mFreezeG.remove(gi);
+                    rebuild();
+                }
+            }));
+            r.addView(btn("+1", new Runnable() {
+                public void run() {
+                    Fusion.globalSet(app(), gi, Fusion.globalGet(app(), gi) + 1);
+                    mFreezeG.remove(gi);
+                    rebuild();
+                }
+            }));
+            r.addView(btn(mFreezeG.containsKey(i) ? "解锁" : "锁", new Runnable() {
+                public void run() {
+                    if (mFreezeG.containsKey(gi)) {
+                        mFreezeG.remove(gi);
+                    } else {
+                        mFreezeG.put(gi, Double.valueOf(Fusion.globalGet(app(), gi)));
+                    }
+                    rebuild();
+                }
+            }));
+            mContent.addView(r);
+        }
+        if (n == 0) {
+            mContent.addView(tv("无全局值", 10, DIM, false));
+        }
+    }
+
+    private void buildObjectTab() {
+        Object app = app();
+        if (app == null) {
+            return;
+        }
+        List<Fusion.Obj> all = Fusion.objects(app);
+        Set<String> seen = new HashSet<String>();
+        for (int i = 0; i < all.size(); i++) {
+            Fusion.Obj o = all.get(i);
+            if (!seen.add(o.name)) {
+                continue;
+            }
+            LinearLayout r = row();
+            r.addView(tv(o.name, 11, FG, false),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            r.addView(tv(o.raw.getClass().getSimpleName() + "  x" + Fusion.intField(o.raw, "hoX")
+                    + " y" + Fusion.intField(o.raw, "hoY"), 9, DIM, false));
+            mContent.addView(r);
+        }
+        mContent.addView(tv("共 " + all.size() + " 个实例 / " + seen.size() + " 种对象", 10, DIM, false));
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    private final Runnable mTick = new Runnable() {
+        public void run() {
+            try {
+                Object app = app();
+                if (app != null && (!mFreeze.isEmpty() || !mFreezeG.isEmpty())) {
+                    List<Fusion.Obj> all = Fusion.objects(app);
+                    for (int i = 0; i < all.size(); i++) {
+                        Fusion.Obj o = all.get(i);
+                        if (!o.counter) {
+                            continue;
+                        }
+                        Double v = mFreeze.get(o.name);
+                        if (v != null) {
+                            Fusion.counterSet(o, v.doubleValue());
+                        }
+                    }
+                    for (Map.Entry<Integer, Double> e : mFreezeG.entrySet()) {
+                        Fusion.globalSet(app, e.getKey().intValue(), e.getValue().doubleValue());
+                    }
+                }
+                if (app != null && mPanel != null && mPanel.getVisibility() == View.VISIBLE) {
+                    if (mTab == 0) {
+                        refreshQuickStats();
+                    } else if (mTab == 1) {
+                        refreshEsp();
+                    }
+                    String hint = "帧 #" + Fusion.frameIndex(app) + " · 对象 "
+                            + Fusion.objects(app).size() + " · 冻结 " + mFreeze.size();
+                    if (!mLastHint.equals("")) {
+                        hint = mLastHint;
+                    }
+                    if (!hint.equals(mHint.getText().toString())) {
+                        mHint.setText(hint);
+                    }
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "tick", t);
+            }
+            mHandler.postDelayed(this, 400);
+        }
+    };
+
+    private final Runnable mStateLog = new Runnable() {
+        public void run() {
+            try {
+                Object app = app();
+                if (app != null) {
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("STATE f=").append(Fusion.frameIndex(app));
+                    Fusion.Obj foxy = Fusion.findObject(app, FOXY_STATE);
+                    if (foxy != null && foxy.counter) {
+                        sb.append(" foxychange=").append(Fusion.counterGet(foxy));
+                    }
+                    List<Fusion.Obj> all = Fusion.objects(app);
+                    sb.append(" vis[");
+                    int n = 0;
+                    for (int i = 0; i < all.size() && n < 48; i++) {
+                        Fusion.Obj o = all.get(i);
+                        if (!Fusion.visible(o)) {
+                            continue;
+                        }
+                        if (o.name.startsWith("Cam")) {
+                            continue;
+                        }
+                        if (n > 0) {
+                            sb.append(' ');
+                        }
+                        sb.append(o.name).append('@').append(Fusion.intField(o.raw, "hoX"))
+                                .append(',').append(Fusion.intField(o.raw, "hoY"));
+                        n++;
+                    }
+                    sb.append(']');
+                    Log.i(TAG, sb.toString());
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "statelog", t);
+            }
+            mHandler.postDelayed(this, 2500);
+        }
+    };
+
+    static void autoDump(Activity activity) {
+        AutoDump.run(activity, "auto");
+    }
+}

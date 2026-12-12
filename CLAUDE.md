@@ -5,14 +5,13 @@
 
 ## 1. 这是什么地方
 
-安卓逆向 + 改包工作区，**9 个项目**共用一套工具链（5 个已完结封存 + **4 条活跃开发线**）：
+安卓逆向 + 改包工作区，**9 个项目**共用一套工具链（6 个已完结封存 + **3 条活跃开发线**）：
 
 **活跃开发线（本地未入库，禁止当完结项目清理，产物只写各自 `work_*`）：**
 
 - `projects/DickCat/`（DickCat 3.0.3，`com.DickCat.chat`）：Flutter AOT + 腾讯云 IM，payload AES（`FBEncryptionService8`），无 SSL Pinning；产出在 `work_dickcat/`，先读 `work_dickcat/REPORT.md`。`mitm/`、`crypto/`、`replay_*.json` 含 token/密钥，已 gitignore，禁止入库外传。另有 `角色卡创作/` 文档线（`ROLECARD_CREATION_GUIDE.md` V2.14 + 2 张成品卡）。
 - `projects/DZMM/`（DZMM 1.1.5，`com.dzmm.app`）：Kotlin/Java + WebView 混合壳，无自研 so（仅 Sentry 崩溃库）；核心是 ECDSA P-256 域名清单 + 44 域名池 + 多节点测速选路 + Cookie 跨域迁移。报告在 `work_dzmm/`，先读 `DZMM_REVERSE_REPORT.md`（壳层）→ `DZMM_WEB_AI_CARD_REPORT.md`（Web 前端：tRPC/SSE 扣费、角色卡 V3、酒馆兼容矩阵）。
 - `projects/TXBM/`（天下布魔 初始养成版 1.5 修复2.0，`com.pinkcore.tkfm.erolabt.offline.growth`）：Unity 2022.3.62f2 IL2CPP + 爱加密 AppGuard。加密面已破（明文 so + 明文 metadata），自研 `mkdump.py` 出 13976 类 / 65260 字段带偏移 / 103882 方法带地址；内置菜单 v1 已进包并在 MuMu 实测生效（银币/魔晶石/体力/母性点）。成品 `work_txbm/build/txbm_menu_signed.apk`（380,629,959 B，v1+v2+v3），先读 `work_txbm/TXBM_收口报告.md`；菜单 UI 与作弊检测压制待续。**注意**：本机 frida 对该包不可用（Houdini 下 arm64 server 段错误、x64 agent 注不进），走"重打包 + 自带 arm64 .so"路线。
-- `projects/FNAF++/`（玩具熊的五夜后宫 高清加强版 1.0，`com.lostpawplay.fnafplusfanmade`）：Java + **libGDX**（`libgdx.so` / `ES1-3Renderer` / `libRuntimeNative.so`），285 MB 资源在 `res/`，minSdk 19 / targetSdk 31；签名 `CN=by_wxw`（已是第三方重签二改包）；`assets/modplugin/` 带别人的插件宿主（`com.mod.plugin.main` v1.4.4 + 混淆 `mod.json`/`mod_config`）。先读 `FNAF_初勘报告.md`。
 
 **完结项目（封存，只做复现/验证）：**
 
@@ -21,6 +20,7 @@
 - `projects/WZRY/`（王者荣耀离线测试版）：Unity Mono + `libGameCore.so`，战斗数值/技能表改造 —— ✅ **已完结**（2026-12-02 收口），入口 `projects/WZRY/_unpacked/INDEX.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3、zipalign 4 已验，2041.8 MB；原包 `wzry.apk` 2026-12-01 已删），只做复现/验证，禁止覆盖。
 - `projects/SUBR/`（自研 IL2CPP 靶标）：`esp_mod/` JNI 改包链（jadx/apktool 反编译树与 `tools/` 已于 2026-12-01 清理，可重建） —— ✅ **已完结封存**（静态审计 + 改包链闭环，只做复现/验证），入口 `projects/SUBR/REPORT.md`。
 - `projects/GRANNY/`（奶奶 共存版 1.7.0，`com.dvloper.granny.clone`）：Unity 2018.2 **Mono** 包，dnlib 直改 `Assembly-CSharp.dll` IL 做 **OutWitt 菜单放大 2.0x** + 跳过 token 页 —— ✅ **已完结**。成品 `work_granny/build/apk/granny_scale_v3_20x.apk`（v1+v2+v3、zipalign 4），K80 Pro/Android16 实测通过；技术细节与复工指南见 `work_granny/00_结项报告.md`，MuMu 跑不了的原因见 `work_granny/GRANNY_实测记录.md`。
+- `projects/FNAF++/`（玩具熊的五夜后宫 高清加强版 1.0，`com.lostpawplay.fnafplusfanmade`）：**Clickteam Fusion 2.5 Android 运行时**（Java 解释器 + libGDX 渲染 + `res/raw/application.ccn` 272 MB 游戏数据），签名 `CN=by_wxw`（二改包）—— ✅ **已完结**（2026-12-12 菜单 v9 收口）。内置修改菜单：电量锁定 / 时间+1h / 直达 6AM / 免袭击 / 敌人位置雷达 / 自定义夜 AI 直写；成品 `work_fnaf/build/fnaf_mod_v9_signed.apk`（309,869,533 B，v1+v2+v3）；改包链 `work_fnaf/build_all.ps1`（ECJ→d8→zip 手术→zipalign→apksigner，本机无 JDK 走 ECJ）。反射链与计数器语义见 `work_fnaf/FNAF_内置菜单_报告.md`；`assets/modplugin/` 已是死重（插件壳 dex 被替换）。
 
 > `projects/DWRG/`（第五人格）已移除，仅 `docs/CLEANUP-20261201.md` 留档。
 
@@ -28,7 +28,7 @@
 
 子项目必读（按顺序）：
 
-1. `projects/FNAF++/FNAF_初勘报告.md` — 新接项目：指纹、体积构成、内嵌 mod 插件框架、加密面试探结论。
+1. `projects/FNAF++/work_fnaf/FNAF_内置菜单_报告.md` — 已完结线：Fusion 运行时反射链、计数器语义表、雷达与 AI 直写、构建链与雷区（初勘报告 `FNAF_初勘报告.md` 只作历史留档）。
 2. `projects/BREM/说明.txt` — BREM 改了哪三处。
 3. `projects/NECR/work_necr/00_准备状态_必读.md` — NECR 工具链现状与“等用户动手”清单。
 4. `projects/NECR/work_necr/NECR_IL2CPP改包报告.md` — dump.cs 导读、L0–L3 四条改包路线、E1–E20 失败战报。
@@ -92,14 +92,15 @@ frida 注意：本机 pip 是 frida-tools 14.10.4 + frida-py 17.18.0，CLI 不�
 
 ## 5. 接活默认流程
 
-1. 读 `AGENTS.md` §4 任务路由，确认属于**活跃线**（DickCat / DZMM / TXBM / FNAF++）还是**完结线**（BREM / NECR / SUBR / GRANNY / WZRY），或工具链问题。
+1. 读 `AGENTS.md` §4 任务路由，确认属于**活跃线**（DickCat / DZMM / TXBM）还是**完结线**（BREM / NECR / SUBR / GRANNY / WZRY / FNAF++），或工具链问题。
 2. 活跃线：先读该项目 `work_*` 主报告（见 §1），产物只写该项目 `work_*`；DickCat 的 `mitm|crypto|replay_*`、TXBM 的 `keystore*`/`build/*.so` 不得入库。
 3. BREM：读 `projects/BREM/说明.txt`，小步改 + 回装验证，禁止覆盖最终版 APK。
 4. NECR：已完结封存，只做复现/验证（按 `00_准备状态_必读.md` → 改包报告 → `PATCHES.md` 顺序读，复用现有脚本，不开新改包）。
 5. SUBR：已完结封存，只做复现/验证（读 `projects/SUBR/REPORT.md` + `esp_mod/STATUS.md`，复用 `esp_mod/` 构建链）。
 6. GRANNY：只做复现/验证，改倍数走 `patch_v2.ps1 -Scale N`；MuMu 跑不了，测试走真机。
 7. WZRY：只做复现/验证，基线包 `_unpacked/build/wzry-v45.apk` 禁止覆盖。
-8. 汇报按 `AGENTS.md` §5 DoD：成品（文件名/大小/签名/对齐/验证机型/回滚路径）或分析产物（路径/校验结果/下一步），失败给日志路径与复现步骤；涉及公开仓库时另按 §6 检查清单复核。
+8. FNAF++：**已完结（2026-12-12 菜单 v9 收口）**，只做复现/验证；改包链 `work_fnaf/build_all.ps1`，禁止覆盖 `work_fnaf/build/fnaf_mod_v9_signed.apk`；本机无 JDK，编译走 ECJ（`D:\APK-Reverse\.tmp\ecj\ecj.jar`，丢了就重新下 3 MB）。
+9. 汇报按 `AGENTS.md` §5 DoD：成品（文件名/大小/签名/对齐/验证机型/回滚路径）或分析产物（路径/校验结果/下一步），失败给日志路径与复现步骤；涉及公开仓库时另按 §6 检查清单复核。
 
 ## 6. 活跃线常用命令（本机实测）
 

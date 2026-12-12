@@ -11,7 +11,7 @@
 | `projects/DickCat/`（DickCat 3.0.3） | `com.DickCat.chat`：Flutter 3.x AOT（`libapp.so`）+ 腾讯云 IM，payload 走 `FBEncryptionService8` AES，无 SSL Pinning；产出在 `work_dickcat/`（`REPORT.md` / `api_routes.md` / CDK / GIFT / MITM 报告）+ `角色卡创作/` | 🔧 **活跃开发线**（本地，未入库） |
 | `projects/DZMM/`（DZMM 1.1.5） | `com.dzmm.app`：Kotlin/Java + WebView 混合壳，无自研 so；核心是 ECDSA 域名清单 + 44 域名池 + 多节点选路 + Cookie 跨域迁移；另有 Web 前端（React/tRPC/SSE）积分扣费与角色卡 V3 体系分析。报告在 `work_dzmm/` | 🔧 **活跃开发线**（本地，未入库） |
 | `projects/TXBM/`（天下布魔 初始养成版 1.5 修复2.0） | `com.pinkcore.tkfm.erolabt.offline.growth`：Unity 2022.3.62f2 IL2CPP + 爱加密 AppGuard（`libil2cpp.so`/`global-metadata.dat` 加密）。**加密面已破**（明文 so + 明文 metadata + 自研 dumper 出 13976 类/65260 字段/103882 方法）；**内置菜单 v1 已进包实测生效**（银币/魔晶石/体力/母性点）。成品 `work_txbm/build/txbm_menu_signed.apk`（380,629,959 B，v1+v2+v3），先读 `work_txbm/TXBM_收口报告.md` | 🔧 **活跃**（本地，未入库；菜单 UI 与作弊检测压制待续） |
-| `projects/FNAF++/`（玩具熊的五夜后宫 高清加强版 1.0） | `com.lostpawplay.fnafplusfanmade`：Java + **libGDX**（`libgdx.so`/`ES1-3Renderer`/`libRuntimeNative.so`），285 MB 资源在 `res/`；签名 `CN=by_wxw`（二改包）；`assets/modplugin/` 带第三方插件宿主（`com.mod.plugin.main` v1.4.4 + 混淆 `mod.json`/`mod_config`）。先读 `FNAF_初勘报告.md` | 🆕 **新接**（2026-12-12 入库，初勘完成） |
+| `projects/FNAF++/`（玩具熊的五夜后宫 高清加强版 1.0） | `com.lostpawplay.fnafplusfanmade`：**Clickteam Fusion 2.5 Android 运行时**（Java 解释器 + libGDX 渲染 + `res/raw/application.ccn` 272 MB 游戏数据）；签名 `CN=by_wxw`（二改包）；`assets/modplugin/` 是死重（壳已被替换）。**内置修改菜单 v9 已收口**（电量锁定/时间+1h/直达6AM/免袭击/敌人位置雷达/自定义夜 AI 直写），成品 `work_fnaf/build/fnaf_mod_v9_signed.apk`（309,869,533 B，v1+v2+v3），先读 `work_fnaf/FNAF_内置菜单_报告.md` | ✅ **已完结**（2026-12-12 菜单 v9 收口） |
 | `projects/BREM/`（别惹恶魔） | 纯 smali 改包：恶魔部署真 0ms + 法术 1ms 无怒气 + 闪退判空修复 | ✅ **已完结**，最终包可用 |
 | `projects/NECR/`（Necromancer 死灵法师） | Unity IL2CPP + 360 DynCryptor 企业版壳 | ✅ **已完结封存**，`release_stable` v19 在用，只做复现/验证 |
 | `projects/SUBR/`（自研 IL2CPP 靶标） | Unity IL2CPP：jadx/apktool 反编译树 + native 模块改包链 | ✅ **已完结封存**，静态审计 + 改包链闭环，只做复现/验证 |
@@ -75,6 +75,7 @@
 | SUBR | 改包链闭环 | 只做复现/验证，复用 `esp_mod/` |
 | GRANNY | OutWitt 菜单放大 2.0x（dnlib 改 Mono dll + 跳 token） | 只做复现/验证，禁止覆盖成品 APK |
 | WZRY | `wzry-v45.apk` 可用（2026-12-02 收口） | 只做复现/验证，禁止覆盖 v45 基线包 |
+| FNAF++ | 内置菜单 v9 收口（2026-12-12）：电量锁定 / 时间+1h / 直达 6AM / 免袭击 / 敌人位置雷达 / 自定义夜 AI 直写；成品 `work_fnaf/build/fnaf_mod_v9_signed.apk`（309,869,533 B，v1+v2+v3） | 只做复现/验证，禁止覆盖 v9 成品；改包链 `work_fnaf/build_all.ps1` |
 
 > `projects/DWRG/`（第五人格）已于清理中移除，仅 `docs/CLEANUP-20261201.md` 留档，不再作为项目引用。
 
@@ -85,7 +86,6 @@
 | `projects/DickCat/` | Flutter AOT 静态 + MITM 全链打通（CDK / GIFT / 积分来源均已还原）；另有 `角色卡创作/` 文档线（V2.14 指南 + 2 张成品卡） | `work_dickcat/REPORT.md` |
 | `projects/DZMM/` | 壳层（ECDSA 域名清单 + 节点选路 + Cookie 迁移）+ Web 前端（tRPC/SSE 扣费、角色卡 V3、酒馆兼容矩阵）双报告已完成 | `work_dzmm/DZMM_REVERSE_REPORT.md` |
 | `projects/TXBM/` | 加固已破、自研 dumper 已出全量符号、菜单 v1 已实测生效；待续菜单 UI 与作弊检测压制 | `work_txbm/TXBM_收口报告.md` |
-| `projects/FNAF++/` | 初勘完成；卡点是 `assets/modplugin/` 的 `mod_config`/`mod.json` 混淆字节流未解（单字节 XOR / 词表重复钥 / 单字节加减均已否） | `FNAF_初勘报告.md` |
 
 ## 3. 基础设施用法
 
@@ -106,11 +106,11 @@
    - SUBR 相关 → 已完结封存，只做复现/验证（读 `projects/SUBR/REPORT.md` + `STATIC_AUDIT_20261003.md` + `esp_mod/STATUS.md`，复用 `esp_mod/` 构建链，不开新改包）。
    - WZRY 相关 → **已完结（2026-12-02 收口），只做复现/验证**：读 `projects/WZRY/_unpacked/INDEX.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3 签名、zipalign 4 已验，原包已删），禁止覆盖；如需复刻改 `patcher/Program.cs` 后走 `build-mod.bat` 链从 v45 解包回装。
    - GRANNY 相关 → **已完结，只做复现/验证**：读 `work_granny/00_结项报告.md`（技术细节 + 复工指南）；改倍数用 `work_granny/decompile/patch_v2.ps1 -Scale N` → `rebuild_apk.py` → `zipalign` → `apksigner`；禁止覆盖 `work_granny/build/apk/granny_scale_v3_20x.apk`。**MuMu 跑不了这个包**（32 位 ARM 转译死循环，原版同样崩），原因见 `work_granny/GRANNY_实测记录.md`，测试走真机。
-   - **活跃开发线（4 条）→ 未纳版本控制，禁止当完结项目清理，产物只写各自 `work_*`**：
+   - FNAF++ 相关 → **已完结（2026-12-12 菜单 v9 收口），只做复现/验证**：读 `work_fnaf/FNAF_内置菜单_报告.md`（引擎=Fusion 2.5 Android 运行时，反射链与计数器语义全在里面）；改包链 `work_fnaf/build_all.ps1`（ECJ→d8→zip 手术→zipalign→apksigner），禁止覆盖 `work_fnaf/build/fnaf_mod_v9_signed.apk`；本包已是第三方重签二改包，不得拿「原包 SHA256」当基线校验，改动另起签名线（`CN=fj_local_test`）。
+   - **活跃开发线（3 条）→ 未纳版本控制，禁止当完结项目清理，产物只写各自 `work_*`**：
      - DickCat 先读 `work_dickcat/REPORT.md`（后续 `api_routes.md` / `CDK_ANALYSIS.md` / `GIFT_DYNAMIC_REPORT.md` / `AI_AND_ROLECARD_ANALYSIS.md`）；`work_dickcat/mitm/`、`crypto/`、`replay_*.json` 含 token/密钥，已被 `.gitignore` 排除，不得入库或外传。
      - DZMM 先读 `work_dzmm/DZMM_REVERSE_REPORT.md` → `DZMM_WEB_AI_CARD_REPORT.md`；产物只写 `work_dzmm/`，`web_js/` 为前端 bundle 文本可入库、不得外传业务抓包。
      - TXBM 先读 `work_txbm/TXBM_收口报告.md` → `TXBM_分析报告.md` → `TXBM_修改菜单方案.md`；`work_txbm/dump/`、`build/*.so`、`txbm.keystore*` 一律不入库。
-     - FNAF++ 先读 `FNAF_初勘报告.md`；本包已是第三方重签二改包，不得拿「原包 SHA256」当基线校验，改动另起签名线。
    - 工具链/环境问题 → 查 `ADB_INSTALL_REPORT.txt` 与版本钉死清单，不要擅自升级。
 5. **输出规范**：改包任务必须给出——改了哪个文件偏移/ smali 点位、原字节→补丁字节、签名方式（v1+v2）、zipalign 与否、安装验证结果；失败任务必须给出 tombstone/日志路径与复现步骤。
 6. **密钥与敏感信息**：本地测试签名用的 keystore / jks 与口令仅保存在本机，不上传、不改口令、不提交到外部仓库（公开仓库已通过 `.gitignore` 排除）。`assemble_unshelled.py` / `build_menu.py` 的签名口令走环境变量 `NECR_KEYSTORE_PASS`（默认 `CHANGE_ME` 占位），禁止把真实口令写回脚本或文档。
