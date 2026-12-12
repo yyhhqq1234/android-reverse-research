@@ -561,14 +561,7 @@ public final class ModMenu {
                 rebuild();
             }
         }));
-        mContent.addView(wideBtn("清空 CLOCKS 冻结", new Runnable() {
-            public void run() {
-                mFreeze.remove(CLOCK_OBJ);
-                mLastHint = "";
-                rebuild();
-            }
-        }));
-        mContent.addView(wideBtn("AI/移动计时归零 (免袭击·实验性)", new Runnable() {
+        mContent.addView(wideBtn("AI/移动计时归零", new Runnable() {
             public void run() {
                 for (String n : AI_TIMER_OBJS) {
                     freezeValue(n, 0);
@@ -577,58 +570,8 @@ public final class ModMenu {
                 rebuild();
             }
         }));
-        mContent.addView(wideBtn("解除袭击冻结", new Runnable() {
-            public void run() {
-                for (String n : AI_TIMER_OBJS) {
-                    mFreeze.remove(n);
-                }
-                mLastHint = "";
-                rebuild();
-            }
-        }));
-        mContent.addView(wideBtn("冻结小时计时器", new Runnable() {
-            public void run() {
-                for (String n : HOUR_TIMER_OBJS) {
-                    freezeValue(n, valueOf(n) < 0 ? 0 : valueOf(n));
-                }
-                mLastHint = "";
-                rebuild();
-            }
-        }));
-        mContent.addView(wideBtn("清空全部冻结 (" + mFreeze.size() + ")", new Runnable() {
-            public void run() {
-                mFreeze.clear();
-                mFreezeG.clear();
-                mLastHint = "";
-                rebuild();
-            }
-        }));
-        mContent.addView(wideBtn("自定义夜 AI 全 20", new Runnable() {
-            public void run() {
-                for (String n : AI_SLIDERS) {
-                    Fusion.Obj o = find(n);
-                    if (o != null && o.counter) {
-                        Fusion.counterSet(o, 20);
-                    }
-                }
-                mLastHint = "";
-                rebuild();
-            }
-        }));
-        mContent.addView(wideBtn("自定义夜 AI 全 0", new Runnable() {
-            public void run() {
-                for (String n : AI_SLIDERS) {
-                    Fusion.Obj o = find(n);
-                    if (o != null && o.counter) {
-                        Fusion.counterSet(o, 0);
-                    }
-                }
-                mLastHint = "";
-                rebuild();
-            }
-        }));
         mContent.addView(wideBtn((mNoDeath ? "免跳杀：开 (已拦 " + mNoDeathCount + " 次)" : "免跳杀：关")
-                        + " — 钉 Counter18（静态分析：==6 才换帧）",
+                        + " — 整夜无敌（实测 6AM 正常结算）",
                 new Runnable() {
                     public void run() {
                         mNoDeath = !mNoDeath;
@@ -642,13 +585,6 @@ public final class ModMenu {
                         rebuild();
                     }
                 }));
-        mContent.addView(wideBtn("导出对象表到文件", new Runnable() {
-            public void run() {
-                AutoDump.run(mActivity, "manual");
-                mLastHint = "已导出 fnaf_dump_manual.txt";
-                rebuild();
-            }
-        }));
     }
 
     /* ---------------- ESP / radar ---------------- */
@@ -827,29 +763,29 @@ public final class ModMenu {
             }
         }
         Fusion.Obj fx = Fusion.findObject(app, FOXY_STATE);
-        Fusion.Obj c7 = Fusion.findObject(app, "Counter 7");
-        Fusion.Obj c12 = Fusion.findObject(app, "Counter 12");
-        if (c7 != null && c7.counter) {
-            int t = Fusion.counterGet(c7);
-            int calc = t < 10000 ? 0 : (t < 15000 ? 1 : (t < 20000 ? 2 : (t < 30000 ? 3 : 4)));
-            int stage = calc;
-            if (c12 != null && c12.counter) {
-                stage = Fusion.counterGet(c12);   // 游戏自己算的阶段，最准
+        StringBuilder fxl = new StringBuilder();
+        fxl.append("\nX (霍斯/Foxy) 1C 无独立对象 —— 画面由 Perspective 全景绘制");
+        Fusion.Obj p2 = Fusion.findObject(app, "Perspective 2");
+        if (p2 != null) {
+            Object rov = Fusion.field(p2.raw, "rov");
+            Object arr = rov == null ? null : Fusion.field(rov, "rvValues");
+            if (arr instanceof Object[]) {
+                Object[] vals = (Object[]) arr;
+                int n = Math.min(6, vals.length);
+                fxl.append("  P2alt=[");
+                for (int k = 0; k < n; k++) {
+                    if (k > 0) {
+                        fxl.append(',');
+                    }
+                    fxl.append(vals[k] == null ? 0 : Fusion.callInt(vals[k], "getInt"));
+                }
+                fxl.append(']');
             }
-            String[] stageName = {"幕闭", "探头", "探头加深", "快出来了", "已出来"};
-            int idx = Math.max(0, Math.min(4, stage));
-            StringBuilder fl = new StringBuilder();
-            fl.append("\nX (Foxy) 阶段=").append(stage).append("/4 · ").append(stageName[idx])
-                    .append("  Counter7=").append(t);
-            if (c12 != null && c12.counter) {
-                fl.append(" · Counter12=").append(Fusion.counterGet(c12));
-            }
-            fl.append("  [阈值 10000/15000/20000/30000]");
-            sb.append(fl);
-        } else if (fx != null && fx.counter) {
-            sb.append("\nX (Foxy) 无位置对象 · FOXYCHANGE=").append(Fusion.counterGet(fx))
-                    .append("（死量：条件读 0 次）");
         }
+        if (fx != null && fx.counter) {
+            fxl.append("  FOXYCHANGE=").append(Fusion.counterGet(fx)).append("(条件读 0 次)");
+        }
+        sb.append(fxl);
         if (!sb.toString().equals(mEspLines.getText().toString())) {
             mEspLines.setText(sb.toString());
         }
