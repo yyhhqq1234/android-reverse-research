@@ -401,7 +401,74 @@ private static final String[] AI_SLIDERS = {"FREDDY", "FREDDY 2", "FREDDY 3", "F
 
 ---
 
-## 14. 下一步（可选）
+## 14. 静态分析：.ccn 事件表结构（2026-12-12，进行中）
+
+动态没抓到 Foxy 的状态量，改从 `.ccn` 里的**编译后事件程序**下手。运行时加载器就在 dex 里（`Events/CEventProgram.load`），读它就能反推二进制布局。
+
+### 14.1 已确证的结构
+
+`.ccn` 里每个帧各有一段事件块，以 ASCII **`ER>>`** 开头，全包共 **11 段**（正好 11 帧）：
+
+```
+56516  59884  78188  80282  86928 154478 157126 160184 169130 171932 174284
+```
+
+块内布局（按 `Events/CEventProgram.load` 的读取顺序，已在文件上逐字段对齐）：
+
+| 字段 | 宽度 | 实测（夜晚帧，maxOi=121，块 @86928） |
+|---|---|---|
+| `ER>>` | 4 B | 标记 |
+| maxObjects | short | 1000（<300 时运行时会强制 300） |
+| maxOi | short | **121** |
+| nPlayers | short | 1 |
+| nConditions[17] | 17×short | `7,13,24,9,11,10,44,0,0,85,0,84,0,0,82,0,85`（11 帧全一致，是内置条件计数） |
+| nQualifiers | short | 0 |
+| qualifiers[] | 变长 | 每项 `oi:short, type:short, nLists:short` + 每 list `nObjs:short` + `nObjs×short` |
+| `ERop` + int | 8 B | 1 |
+| `ERes` + int size + int count | 12 B | @86982：size=65886，count=**334** |
+| `ERev` + int size + int count | 12 B | @86994：size=61598，count=**280**（真正的 280 个事件组，body 从 87006 起） |
+| `<<RE` | 4 B | 结束标记 |
+
+> 坑：`ERes` 没有 payload，它只声明事件区大小/数量；真正的组数据在紧随其后的 `ERev` body 里。
+> 组头（按 `Events/CEventGroup.create`）：`short(未用)`、`u8 nCond`、`u8 nAct`、`short evgFlags`、`short evgLine`、`int evgInhibit`、`int evgInhibitCpt`。
+> 实测第一组：`nCond=1 nAct=35 line=1` —— 布局对上了。
+
+### 14.2 条件/动作的记录格式（已从 smali 读出，可直接实现）
+
+`Conditions/CCnd.create`：
+
+```
+short  (未用/可能是 oi)
+int    code            ← sparse-switch 分派到 CND_* 子类
+…参数…                  ← 由具体 CND_* 子类的 load() 按顺序读 CParam.create
+```
+
+`Actions/CAct.create` 同构（`short` + `int code` → `ACT_*`）。
+
+`Params/CParam.create`：`short(未用)` + `short type` → 按 type 实例化 PARAM_* 再 `load()`；各类型载荷（实测 smali）：
+
+| param 类型 | 载荷 |
+|---|---|
+| `PARAM_SHORT` | 1×short（value） |
+| `PARAM_OBJECT` | 3×short（oiList / oi / type） |
+| `PARAM_EXPRESSION` | 1×short（comparaison）+ 表达式 token（后处理另读） |
+| `PARAM_STRING` | 1×CFile 字符串（长度前缀） |
+
+**结论：参数绝大多数是定长的**，所以只要有「code → 参数序列」这张表，就能完整走完 280 个事件组。
+
+### 14.3 下一步（可自动化，已定方案）
+
+1. 解析 `CCnd.create` / `CAct.create` 里的 sparse-switch，生成 **code → CND_*/ACT_* 类名** 映射；
+2. 扫描每个 `CND_*` / `ACT_*` 的 `load()`，按出现顺序抽出 `CParam.create` 调用序列 → **该 code 的参数类型表**；
+3. 用 1+2 生成 Python 解析器，把夜晚帧（block @86928，280 组 / 334 声明）全量 dump 成可读事件表：
+   `当 <对象.可变值/计数器> <比较> <常量> → <动作>`
+4. 在事件表里搜 `FOXYCHANGE` 所在 OI 的引用，即可确定「Foxy 的状态存在哪个变量、阈值多少」。
+
+脚本：`ccn_events.py`（块定位+头部）、`ccn_strings.py`（ERes 试探）、`ccn_group.py`（组头验证）。
+
+---
+
+## 15. 下一步（可选）
 
 1. **Foxy 绝对阈值**：让 Foxy 真跑一次，标定「`FOXYCHANGE` 到几就出击」；目前只有经验分档。
 2. **夜数直改**：`nightlevelmegacool` / `customwork` 语义未验，摸清后可做「一键跳到第 N 夜 / 解锁自定义夜」。
