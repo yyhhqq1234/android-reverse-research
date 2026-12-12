@@ -507,7 +507,48 @@ conditions = 580   actions = 904
 
 脚本 `ccn_dump3.py`，产物 `events_night.json`。
 
-### 14.8 用事件表找 Foxy（初查）
+### 14.9 OI → 对象名映射后的读数排名（2026-12-12 夜）
+
+用 `notes/dump_night_a.txt`（夜帧 120 个对象，idx 0..120）做 OI→名字表，统计夜帧 280 组事件里的读写：
+
+**被「条件」读取最多（= 真正的状态量候选）**
+
+| oi | 读 | 写 | 对象 | 类型 | 位置 |
+|---|---|---|---|---|---|
+| 0 | 146 | 80 | Active 35 | CActive | 0,0（多为框架/计时驱动） |
+| **47** | **75** | 2 | **officespeed** | CCounter | 1440,0 |
+| 115 | 27 | 3 | Active 47 | CActive | 1440,0 |
+| 112 | 23 | 7 | Active 46 | CActive | 1440,0 |
+| 46 | 13 | 2 | Counter 2 | CCounter | 1440,1 |
+| 91 | 12 | 2 | **Counter 19** | CCounter | 3776,-42 |
+| **94** | **12** | 7 | **Counter 24** | CCounter | 3393,-142 |
+| 79 | 9 | 16 | Counter 15 | CCounter | 3060,-66 |
+| 77 | 7 | 16 | bonnie4 | CCounter | 3434,-300 |
+
+**Foxy 区域计数器（x≈2900–3600）逐个看**
+
+| oi | 名字 | 读 | 写 | 判定 |
+|---|---|---|---|---|
+| 81 | **FOXYCHANGE** | **0** | 2 | **死的**——没人读它，与操作者实测一致 |
+| 85 / 86 | Counter 16 / 17 | 0 | 0 | 纯显示位 |
+| 7 / 8 | leftdooranim(2) | 0 | 0 | 纯显示 |
+| 94 | **Counter 24** | **12** | 7 | **Foxy 区最活跃的读量**，重点 |
+| 93 | Counter 23 | 1 | 3 | 次要 |
+| 77 | bonnie4 | 7 | 16 | 疑似另一只的 AI |
+| 79 | Counter 15 | 9 | 16 | 疑似另一只的 AI |
+
+**Counter 24 的用法（实事件节选）**
+
+- group 0（初始化）：`A num=3 oi=94`、`A num=40 oi=94` —— 与 `Active 16`(oi=95) 成对初始化
+- group 83：`C num=-42（比较可变值）oi=94` → `A num=82（oi=96 Active 17）`
+- group 84：`C num=-42 oi=94` → `A num=81（oi=96）`
+- group 99：`C num=-28（oi=47 officespeed）+ C num=-14（oi=107）` → `A num=31（设置可变值）oi=94`
+
+→ **Counter 24 是被读、被比较、被设置的那一个**，`FOXYCHANGE` 不是。
+
+脚本：`ccn_analyze.py`（`python ccn_analyze.py` 出排名；`python ccn_analyze.py 94 93 77` 出指定对象的全部事件）。
+
+**下一步**：解表达式常量（用 CTFAK 的 `Expressions/*.cs` 对齐 token 类型），把 `C num=-42 oi=94 比较 <常量>` 里的阈值读出来，即可给出「Counter 24 到几 = Foxy 到什么阶段」。
 
 以 `dump_night_a.txt` 里的对象序号当作 OI 初值（`FOXYCHANGE idx=81`）反查：
 
