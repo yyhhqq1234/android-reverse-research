@@ -174,6 +174,27 @@ public final class ModMenu {
                                 }
                             }
                         }
+                        // 相机视角死亡守卫：Active 16 的可变值 >=450 就换帧（静态 group176, oi=131）
+                        Fusion.Obj a16 = Fusion.findObject(app, "Active 16");
+                        if (a16 != null) {
+                            Object rov = Fusion.field(a16.raw, "rov");
+                            Object arr = rov == null ? null : Fusion.field(rov, "rvValues");
+                            if (arr instanceof Object[]) {
+                                Object[] vals = (Object[]) arr;
+                                for (int k = 0; k < Math.min(4, vals.length); k++) {
+                                    if (vals[k] == null) {
+                                        continue;
+                                    }
+                                    int av = Fusion.callInt(vals[k], "getInt");
+                                    if (av >= 300) {
+                                        Fusion.forceInt(vals[k], 0);
+                                        if (mNoDeathCount <= 12) {
+                                            Log.i(TAG, "NO-DEATH Active16.av" + k + " " + av + " -> 0");
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         long now = System.currentTimeMillis();
                         if (now - mGuardLogTs > 2000) {
                             mGuardLogTs = now;
@@ -587,6 +608,15 @@ public final class ModMenu {
             public void run() {
                 for (String n : AI_TIMER_OBJS) {
                     freezeValue(n, 0);
+                }
+                mLastHint = "";
+                rebuild();
+            }
+        }));
+        mContent.addView(wideBtn("解除 AI 计时冻结", new Runnable() {
+            public void run() {
+                for (String n : AI_TIMER_OBJS) {
+                    mFreeze.remove(n);
                 }
                 mLastHint = "";
                 rebuild();

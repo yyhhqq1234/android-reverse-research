@@ -99,6 +99,11 @@ public final class Fusion {
         return (intField(ros, "rsFlags") & 0x20) != 0;
     }
 
+    /** CValue.forceInt(int)：写可变值的整数值 */
+    public static void forceInt(Object value, int v) {
+        call(value, "forceInt", new Class<?>[]{int.class}, new Object[]{Integer.valueOf(v)});
+    }
+
     public static Object call(Object o, String name) {
         return call(o, name, new Class<?>[0], new Object[0]);
     }
