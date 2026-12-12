@@ -473,7 +473,60 @@ seek(pos0 + skipLen)          // 整段子块直接跳过
 
 **但仍然没到全量**：加了这条规则后夜晚帧只稳走 68/280 组（之前 110/280，说明这条规则本身方向对，但还有别的细节没对——例如 code==0 时 `nParams` 是否为 0、seek 基准点是否含那 6 字节）。
 
-### 14.6 结论与建议路线（诚实版）
+### 14.7 突破：拉 CTFAK 参考实现后 280 组全量解出（delta=0）
+
+`CTFAK2.0` 的 `Core/CTFAK.Core/CCN/Chunks/Frame/Events/Events.cs` 直接给出真布局，我们之前所有"尺寸猜测"都是多余的 —— **每条记录/每个参数都自带长度前缀**：
+
+```
+EventGroup : int16 size(负数) u8 nCond u8 nAct u16 flags
+             int16 line int32 isRestricted int32 restrictCpt
+             conditions… actions…
+             seek(start + -size)
+
+Condition  : u16 size i16 objectType i16 num u16 objectInfo i16 objectInfoList
+             i8 flags i8 otherFlags u8 nParams u8 defType i16 identifier
+             params… seek(start + size)
+
+Action     : u16 size i16 objectType i16 num u16 objectInfo i16 objectInfoList
+             i8 flags i8 otherFlags u8 nParams u8 defType
+             params… seek(start + size)          ← 没有 identifier，比 Condition 短 2 字节
+
+Parameter  : int16 size int16 code payload seek(start + size)
+```
+
+另外 **Android 构建的 ERev 走特殊分支**：`size += 4`，并且读完 size 后再多读一个 int32 才是数据体
+（这正是我一直看到的 `01 00 00 00`）。`ERes` 之后没有 payload。
+
+**实测结果（夜晚帧）**：
+
+```
+block @86928  ERev body=87006  end=148604
+groups = 280   final pos = 148604   delta = 0        ← 精确闭合
+conditions = 580   actions = 904
+```
+
+脚本 `ccn_dump3.py`，产物 `events_night.json`。
+
+### 14.8 用事件表找 Foxy（初查）
+
+以 `dump_night_a.txt` 里的对象序号当作 OI 初值（`FOXYCHANGE idx=81`）反查：
+
+| 结果 | 数量 |
+|---|---|
+| 引用 oi=81 的**条件**（读） | **0** |
+| 引用 oi=81 的**动作**（写） | 2（num=26 / num=27，无参数，group 6 / 7 各一条） |
+
+→ 与操作者实测一致：**`FOXYCHANGE` 不是被读取的状态量**，它更像一个只被偶尔写入的显示用计数器。
+
+夜帧整体热度（供下一步定位）：
+
+- 条件引用最多的 OI：`47`(75)、`115`(27)、`122`(27)、`112`(23)、`111`(18)
+- 动作写最多的 OI：`53`(92)、`52`(88)、`61`(22)、`119`(18)、`68..78`(各 16)
+- 条件类型：`Compare counter`(-81) 131 次、`Always`(-7) 115、`Compare alterable`(-42) 68
+- 动作类型：`Set alterable`(31) 226 次、`Set counter`(26/27) 125 次
+
+**下一步**：把 `objectInfo` 正确映射到对象名（CTFAK 用 `frame.Objects[objectInfo]`），
+然后直接列出「1C 相关」与「Foxy 相关」的条件-动作链，定位真正的状态变量。
 
 靠纯 smali 逐字节试出来已经到边际收益递减：`.ccn` 事件格式里有至少两处"隐式跳转/子块"（`code==0` 的 seek 是其一），继续盲试成本很高。
 
