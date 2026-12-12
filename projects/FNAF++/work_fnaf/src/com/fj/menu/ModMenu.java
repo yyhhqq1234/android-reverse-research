@@ -78,9 +78,6 @@ public final class ModMenu {
     /** 门控已按操作者要求移除（2026-12-12 手动实测：写 leftdooranim 防不住跳杀） */
     private final java.util.HashMap<String, int[]> mSnap = new java.util.HashMap<String, int[]>();
     /** 免跳杀：每 100ms 把 Counter 18 钉回 0（静态分析：换帧只在 Counter18==6 时触发） */
-    private boolean mNoDeath = false;
-    private int mNoDeathCount = 0;
-    private long mGuardLogTs = 0;
 
     private static final String[] SCARE_KEYS = {
             "jumpscare", "scary", "scream", "grab", "death", "kill",
@@ -100,121 +97,6 @@ public final class ModMenu {
         return false;
     }
 
-    /** 高频压制：Counter18 钉 0（阻断 GameOver 换帧） */
-    private final Runnable mScareTick = new Runnable() {
-        public void run() {
-            if (mNoDeath) {
-                try {
-                    Object app = app();
-                    if (app != null) {
-                        // 快速通道：每 16ms 只钉 Counter16（切镜头时它会在两次 tick 间跳到 6）
-                        Fusion.Obj c16f = Fusion.findObject(app, "Counter 16");
-                        if (c16f != null && c16f.counter) {
-                            int v = Fusion.counterGet(c16f);
-                            if (v != 0) {
-                                Fusion.counterSet(c16f, 0);
-                                mNoDeathCount++;
-                                if (mNoDeathCount <= 8) {
-                                    Log.i(TAG, "NO-DEATH Counter16 " + v + " -> 0 (#" + mNoDeathCount + ")");
-                                }
-                            }
-                        }
-                        // 慢通道：每 6 次（≈100ms）做一次全量兜底
-                        mFastTick = (mFastTick + 1) % 6;
-                        if (mFastTick == 0) {
-                            slowGuard(app);
-                        }
-                    }
-                } catch (Throwable t) {
-                    Log.e(TAG, "deathTick", t);
-                }
-                mHandler.postDelayed(this, 16);
-            }
-        }
-    };
-
-    private int mFastTick = 0;
-
-    private void slowGuard(Object app) {
-                        Fusion.Obj c16 = Fusion.findObject(app, "Counter 16");
-                        Fusion.Obj c18 = Fusion.findObject(app, "Counter 18");
-                        Fusion.Obj c7 = Fusion.findObject(app, "Counter 7");
-                        Fusion.Obj c12 = Fusion.findObject(app, "Counter 12");
-                        // 死亡标志：置 6 才换帧
-                        if (c16 != null && c16.counter && Fusion.counterGet(c16) != 0) {
-                            mNoDeathCount++;
-                            if (mNoDeathCount <= 8) {
-                                Log.i(TAG, "NO-DEATH Counter16 " + Fusion.counterGet(c16) + " -> 0 (#" + mNoDeathCount + ")");
-                            }
-                            Fusion.counterSet(c16, 0);
-                        }
-                        // 不再压 Counter 18/20：让 Foxy 正常推进到阶段 4（该冲就冲），只拦死亡
-                        // 兜底：所有"AI 计时器"型计数器一旦进入 [340,470] 就清零
-                        // 排除：小时计时器(6/9/10/21)、电量(22/26)、CLOCKS
-                        List<Fusion.Obj> allC = Fusion.objects(app);
-                        for (int i = 0; i < allC.size(); i++) {
-                            Fusion.Obj o = allC.get(i);
-                            if (!o.counter) {
-                                continue;
-                            }
-                            String n = o.name;
-                            if (n == null) {
-                                continue;
-                            }
-                            if (n.equals("Counter 6") || n.equals("Counter 9") || n.equals("Counter 10")
-                                    || n.equals("Counter 21") || n.equals("Counter 22")
-                                    || n.equals("Counter 26") || n.equals("CLOCKS")) {
-                                continue;
-                            }
-                            int v = Fusion.counterGet(o);
-                            if (v >= 340 && v <= 470) {
-                                Fusion.counterSet(o, 0);
-                                if (mNoDeathCount <= 12) {
-                                    Log.i(TAG, "NO-DEATH clamp " + n + " " + v + " -> 0");
-                                }
-                            }
-                        }
-                        // 相机视角死亡守卫：Active 16 的可变值 >=450 就换帧（静态 group176, oi=131）
-                        Fusion.Obj a16 = Fusion.findObject(app, "Active 16");
-                        if (a16 != null) {
-                            Object rov = Fusion.field(a16.raw, "rov");
-                            Object arr = rov == null ? null : Fusion.field(rov, "rvValues");
-                            if (arr instanceof Object[]) {
-                                Object[] vals = (Object[]) arr;
-                                for (int k = 0; k < Math.min(4, vals.length); k++) {
-                                    if (vals[k] == null) {
-                                        continue;
-                                    }
-                                    int av = Fusion.callInt(vals[k], "getInt");
-                                    if (av >= 300) {
-                                        Fusion.forceInt(vals[k], 0);
-                                        if (mNoDeathCount <= 12) {
-                                            Log.i(TAG, "NO-DEATH Active16.av" + k + " " + av + " -> 0");
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        long now = System.currentTimeMillis();
-                        if (now - mGuardLogTs > 2000) {
-                            mGuardLogTs = now;
-                            List<Fusion.Obj> all = Fusion.objects(app);
-                            StringBuilder g = new StringBuilder();
-                            for (int i = 0; i < all.size(); i++) {
-                                Fusion.Obj o = all.get(i);
-                                if (!o.counter) {
-                                    continue;
-                                }
-                                int v = Fusion.counterGet(o);
-                                if (v >= 340 && v <= 470) {
-                                    g.append(' ').append(o.name).append('=').append(v);
-                                }
-                            }
-                            if (g.length() > 0) {
-                                Log.i(TAG, "GUARD-NEAR" + g);
-                            }
-                        }
-    }
 
     ModMenu(Activity activity) {
         mActivity = activity;
@@ -622,21 +504,6 @@ public final class ModMenu {
                 rebuild();
             }
         }));
-        mContent.addView(wideBtn((mNoDeath ? "整夜无敌：开 (已拦 " + mNoDeathCount + " 次)" : "整夜无敌：关")
-                        + " — 全夜不死（实测 6AM 正常结算）",
-                new Runnable() {
-                    public void run() {
-                        mNoDeath = !mNoDeath;
-                        mHandler.removeCallbacks(mScareTick);
-                        if (mNoDeath) {
-                            mHandler.post(mScareTick);
-                        } else {
-                            mNoDeathCount = 0;
-                        }
-                        mLastHint = "";
-                        rebuild();
-                    }
-                }));
     }
 
     /* ---------------- ESP / radar ---------------- */
