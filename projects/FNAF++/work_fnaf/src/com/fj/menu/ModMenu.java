@@ -80,6 +80,7 @@ public final class ModMenu {
     /** 免跳杀：每 100ms 把 Counter 18 钉回 0（静态分析：换帧只在 Counter18==6 时触发） */
     private boolean mNoDeath = false;
     private int mNoDeathCount = 0;
+    private long mGuardLogTs = 0;
 
     private static final String[] SCARE_KEYS = {
             "jumpscare", "scary", "scream", "grab", "death", "kill",
@@ -108,18 +109,73 @@ public final class ModMenu {
                     if (app != null) {
                         Fusion.Obj c16 = Fusion.findObject(app, "Counter 16");
                         Fusion.Obj c18 = Fusion.findObject(app, "Counter 18");
-                        if (c16 != null && c16.counter) {
-                            int v = Fusion.counterGet(c16);
-                            if (v != 0) {
-                                Fusion.counterSet(c16, 0);
-                                mNoDeathCount++;
-                                if (mNoDeathCount <= 8) {
-                                    Log.i(TAG, "NO-DEATH pin Counter16 " + v + " -> 0 (#" + mNoDeathCount + ")");
+                        Fusion.Obj c7 = Fusion.findObject(app, "Counter 7");
+                        Fusion.Obj c12 = Fusion.findObject(app, "Counter 12");
+                        // 死亡标志：置 6 才换帧
+                        if (c16 != null && c16.counter && Fusion.counterGet(c16) != 0) {
+                            mNoDeathCount++;
+                            if (mNoDeathCount <= 8) {
+                                Log.i(TAG, "NO-DEATH Counter16 " + Fusion.counterGet(c16) + " -> 0 (#" + mNoDeathCount + ")");
+                            }
+                            Fusion.counterSet(c16, 0);
+                        }
+                        // Foxy 推进门槛与计时：压低就不推进
+                        if (c18 != null && c18.counter && Fusion.counterGet(c18) >= 300) {
+                            Fusion.counterSet(c18, 0);
+                        }
+                        if (c7 != null && c7.counter && Fusion.counterGet(c7) != 0) {
+                            Fusion.counterSet(c7, 0);
+                        }
+                        if (c12 != null && c12.counter && Fusion.counterGet(c12) != 0) {
+                            Fusion.counterSet(c12, 0);
+                        }
+                        Fusion.Obj c20 = Fusion.findObject(app, "Counter 20");
+                        if (c20 != null && c20.counter && Fusion.counterGet(c20) >= 300) {
+                            Fusion.counterSet(c20, 0);
+                        }
+                        // 兜底：所有"AI 计时器"型计数器一旦进入 [340,470] 就清零
+                        // 排除：小时计时器(6/9/10/21)、电量(22/26)、CLOCKS
+                        List<Fusion.Obj> allC = Fusion.objects(app);
+                        for (int i = 0; i < allC.size(); i++) {
+                            Fusion.Obj o = allC.get(i);
+                            if (!o.counter) {
+                                continue;
+                            }
+                            String n = o.name;
+                            if (n == null) {
+                                continue;
+                            }
+                            if (n.equals("Counter 6") || n.equals("Counter 9") || n.equals("Counter 10")
+                                    || n.equals("Counter 21") || n.equals("Counter 22")
+                                    || n.equals("Counter 26") || n.equals("CLOCKS")) {
+                                continue;
+                            }
+                            int v = Fusion.counterGet(o);
+                            if (v >= 340 && v <= 470) {
+                                Fusion.counterSet(o, 0);
+                                if (mNoDeathCount <= 12) {
+                                    Log.i(TAG, "NO-DEATH clamp " + n + " " + v + " -> 0");
                                 }
                             }
                         }
-                        if (c18 != null && c18.counter && Fusion.counterGet(c18) > 340) {
-                            Fusion.counterSet(c18, 0);
+                        long now = System.currentTimeMillis();
+                        if (now - mGuardLogTs > 2000) {
+                            mGuardLogTs = now;
+                            List<Fusion.Obj> all = Fusion.objects(app);
+                            StringBuilder g = new StringBuilder();
+                            for (int i = 0; i < all.size(); i++) {
+                                Fusion.Obj o = all.get(i);
+                                if (!o.counter) {
+                                    continue;
+                                }
+                                int v = Fusion.counterGet(o);
+                                if (v >= 340 && v <= 470) {
+                                    g.append(' ').append(o.name).append('=').append(v);
+                                }
+                            }
+                            if (g.length() > 0) {
+                                Log.i(TAG, "GUARD-NEAR" + g);
+                            }
                         }
                     }
                 } catch (Throwable t) {
