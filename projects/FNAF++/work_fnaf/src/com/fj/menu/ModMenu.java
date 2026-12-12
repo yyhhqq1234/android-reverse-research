@@ -106,16 +106,20 @@ public final class ModMenu {
                 try {
                     Object app = app();
                     if (app != null) {
+                        Fusion.Obj c16 = Fusion.findObject(app, "Counter 16");
                         Fusion.Obj c18 = Fusion.findObject(app, "Counter 18");
-                        if (c18 != null && c18.counter) {
-                            int v = Fusion.counterGet(c18);
+                        if (c16 != null && c16.counter) {
+                            int v = Fusion.counterGet(c16);
                             if (v != 0) {
-                                Fusion.counterSet(c18, 0);
+                                Fusion.counterSet(c16, 0);
                                 mNoDeathCount++;
                                 if (mNoDeathCount <= 8) {
-                                    Log.i(TAG, "NO-DEATH pin Counter18 " + v + " -> 0 (#" + mNoDeathCount + ")");
+                                    Log.i(TAG, "NO-DEATH pin Counter16 " + v + " -> 0 (#" + mNoDeathCount + ")");
                                 }
                             }
+                        }
+                        if (c18 != null && c18.counter && Fusion.counterGet(c18) > 340) {
+                            Fusion.counterSet(c18, 0);
                         }
                     }
                 } catch (Throwable t) {
@@ -780,20 +784,17 @@ public final class ModMenu {
             }
         }
         Fusion.Obj fx = Fusion.findObject(app, FOXY_STATE);
-        Fusion.Obj c19 = Fusion.findObject(app, "Counter 19");
-        Fusion.Obj c23 = Fusion.findObject(app, "Counter 23");
-        if (c19 != null && c19.counter) {
-            int t = Fusion.counterGet(c19);
+        Fusion.Obj c7 = Fusion.findObject(app, "Counter 7");
+        Fusion.Obj c12 = Fusion.findObject(app, "Counter 12");
+        if (c7 != null && c7.counter) {
+            int t = Fusion.counterGet(c7);
             int stage = t < 10000 ? 0 : (t < 15000 ? 1 : (t < 20000 ? 2 : (t < 30000 ? 3 : 4)));
             String[] stageName = {"幕闭", "探头", "探头加深", "快出来了", "已出来"};
             StringBuilder fl = new StringBuilder();
             fl.append("\nX (Foxy) 阶段=").append(stage).append("/4 · ").append(stageName[stage])
-                    .append("  Counter19=").append(t);
-            if (c23 != null && c23.counter) {
-                int watch = Fusion.counterGet(c23);
-                fl.append(" · Counter23=").append(watch);
-                // 静态 group72：Counter23 >= 350 是"允许推进"的前提条件，不是阻止
-                fl.append(watch >= 350 ? "（推进门槛已满足）" : "（未达推进门槛 350）");
+                    .append("  Counter7=").append(t);
+            if (c12 != null && c12.counter) {
+                fl.append(" · Counter12=").append(Fusion.counterGet(c12));
             }
             fl.append("  [静态阈值 10000/15000/20000/30000]");
             sb.append(fl);

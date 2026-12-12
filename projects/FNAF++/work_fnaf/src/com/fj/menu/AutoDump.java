@@ -62,6 +62,19 @@ public final class AutoDump {
                 }
                 List<Fusion.Obj> objs = Fusion.objects(app);
                 sb.append("objects=").append(objs.size()).append('\n');
+                Object[] oil = Fusion.oiList(app);
+                if (oil != null) {
+                    sb.append("oicount=").append(oil.length).append('\n');
+                    for (int i = 0; i < oil.length; i++) {
+                        if (oil[i] == null) {
+                            continue;
+                        }
+                        sb.append("OI i=").append(i)
+                                .append(" name=").append(String.valueOf(Fusion.field(oil[i], "oilName")))
+                                .append(" type=").append(Fusion.intField(oil[i], "oilType"))
+                                .append('\n');
+                    }
+                }
                 for (int i = 0; i < objs.size(); i++) {
                     Fusion.Obj o = objs.get(i);
                     sb.append("OBJ idx=").append(o.index)

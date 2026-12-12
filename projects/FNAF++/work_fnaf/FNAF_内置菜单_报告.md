@@ -569,7 +569,56 @@ v23 已实现：
 > 未验证：v23 编译签名完成，但 MuMu 当前离线（`connect 16384` 拒绝），没做运行时验证。
 > 其余 6 处换帧守卫尚未逐一定性（可能包含正常的 6AM/换夜逻辑，误钉会卡关）。
 
-### 14.13 v23/v24 实测（2026-12-12 21:00 前后，MuMu）
+### 14.14 重大更正：OI 映射之前是错的（v27/v28）
+
+`CObjInfo.oilIndex` **不是** `rhOiList` 的数组下标。真正的 OI 表是 `CRun.rhOiList:[CObjInfo]`，按数组下标读 `oilName` 才准。v27 已把整张表 dump 出来：
+
+```
+oicount=120
+OI i=0   Counter 19      OI i=81  Counter 15     OI i=89  Counter 16
+OI i=1   bonnie4         OI i=90  Counter 17     OI i=91  Counter 7
+OI i=2   FOXYCHANGE      OI i=92  Counter 12     OI i=93  Counter 18
+OI i=3   chicachange     ...                     OI i=111 Counter 24
+```
+
+**用正确表重读事件后，结论全变了：**
+
+| 之前（错） | 现在（对） |
+|---|---|
+| oi=91 = Counter 19 | oi=91 = **Counter 7** |
+| oi=92 = Active 34 | oi=92 = **Counter 12** |
+| oi=89 = Counter 18 | oi=89 = **Counter 16** |
+| oi=93 = Counter 23 | oi=93 = **Counter 18** |
+
+正确的 Foxy 链条（group 72–77）：
+
+```
+group 72  条件：Counter19==5000/10000（节拍）+ Counter13 + Active15 + Counter18>=350
+          动作：累加 Counter 7
+group 73-77  Counter 7 <10000 / 10000-15000 / 15000-20000 / 20000-30000 / >=30000
+          →  Counter 12 = 0 / 1 / 2 / 3 / 4     ← 这才是阶段
+group 276/277  Counter 16 == 6 → 换帧（Game Over 分支之一）
+```
+
+v28 已改成钉 `Counter 16` 并显示 `Counter 7/12`，但实测：**开了之后"已拦 0 次"**，夜 5 依然被秒。
+说明死亡**不走** `Counter 16`（至少夜 5 不是）。
+
+### 14.15 `oi >= 120` 是什么：qualifier，不是对象
+
+7 处换帧里熊那条的守卫是 `oi=131 >= 450`。OI 表只有 120 项（0..119），
+而 Fusion 的 **qualifier（对象组）编号从 0x80=128 起** —— `131 = 0x83` 就是**第 3 个 qualifier**。
+所以它根本不是一个具体对象，`findObject(name)` 永远找不到，按名字钉死这条路到此为止。
+
+### 14.16 结论：只剩 B 方案
+
+- **A（按名字钉）已到头**：熊的守卫是 qualifier 组，不是具名对象；
+- **B（封换帧动作）**：7 处换帧动作都是 `A num=2 ot=-3 oi=0`，宿主是 `ot=-3` 的伪对象。
+  要么让这些事件的条件永不成立（需要逐个压 qualifier 组的计数器），
+  要么在运行时拦「换帧」这个动作本身（回到最早试过的 `rhQuit`/`nextFrame` 方向，但现在知道了
+  触发点是这 7 条事件，可以只在这 7 条成立时拦，误伤面小）。
+
+**建议**：把 `Counter 16`、`Counter 18`、qualifier 组的计数器一起"监控 + 到阈值前清零"，
+即"看到任何一个死亡守卫接近阈值就清零"，而不是只钉一个。
 
 **免跳杀：实测有效 ✅**
 

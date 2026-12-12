@@ -117,6 +117,13 @@ public final class Fusion {
     }
 
     /** 对象在帧里的 OI 序号（事件表里的 objectInfo 就是它） */
+    /** 帧的 OI 表（事件里的 objectInfo 就是它的下标） */
+    public static Object[] oiList(Object app) {
+        Object run = run(app);
+        Object arr = run == null ? null : field(run, "rhOiList");
+        return arr instanceof Object[] ? (Object[]) arr : null;
+    }
+
     public static int oilIndex(Obj o) {
         Object oil = field(o.raw, "hoOiList");
         return oil == null ? -1 : intField(oil, "oilIndex");
