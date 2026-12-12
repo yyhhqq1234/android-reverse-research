@@ -116,6 +116,12 @@ public final class Fusion {
         return null;
     }
 
+    /** 对象在帧里的 OI 序号（事件表里的 objectInfo 就是它） */
+    public static int oilIndex(Obj o) {
+        Object oil = field(o.raw, "hoOiList");
+        return oil == null ? -1 : intField(oil, "oilIndex");
+    }
+
     public static int callInt(Object o, String name) {
         Object v = call(o, name);
         return v instanceof Integer ? ((Integer) v).intValue() : 0;

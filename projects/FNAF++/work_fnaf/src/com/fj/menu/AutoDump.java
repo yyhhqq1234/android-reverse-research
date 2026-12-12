@@ -65,6 +65,7 @@ public final class AutoDump {
                 for (int i = 0; i < objs.size(); i++) {
                     Fusion.Obj o = objs.get(i);
                     sb.append("OBJ idx=").append(o.index)
+                            .append(" oi=").append(Fusion.oilIndex(o))
                             .append(" name=").append(o.name)
                             .append(" cls=").append(o.raw.getClass().getSimpleName())
                             .append(" x=").append(Fusion.intField(o.raw, "hoX"))

@@ -73,11 +73,13 @@ public final class MenuHook implements Application.ActivityLifecycleCallbacks {
                 try {
                     Object app = Fusion.app(activity);
                     int n = app == null ? 0 : Fusion.objects(app).size();
-                    if (n > 0) {
+                    int frame = app == null ? -1 : Fusion.frameIndex(app);
+                    // 夜战帧（4）对象多，等它到了再 dump，才能拿到全部 OI
+                    if (frame == 4 && n > 50) {
                         mDumped = true;
-                        AutoDump.run(activity, "auto");
-                        Log.i(TAG, "auto dump at attempt " + attempt + " objects=" + n);
-                    } else if (attempt < 20) {
+                        AutoDump.run(activity, "night");
+                        Log.i(TAG, "night dump at attempt " + attempt + " objects=" + n);
+                    } else if (attempt < 120) {
                         scheduleDump(activity, attempt + 1);
                     }
                 } catch (Throwable t) {
