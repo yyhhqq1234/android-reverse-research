@@ -20,7 +20,7 @@
 - `projects/WZRY/`（王者荣耀离线测试版）：Unity Mono + `libGameCore.so`，战斗数值/技能表改造 —— ✅ **已完结**（2026-12-02 收口），入口 `projects/WZRY/_unpacked/INDEX.md` + `REPORT*.md`；**基线包 = `_unpacked/build/wzry-v45.apk`**（v1+v2+v3、zipalign 4 已验，2041.8 MB；原包 `wzry.apk` 2026-12-01 已删），只做复现/验证，禁止覆盖。
 - `projects/SUBR/`（自研 IL2CPP 靶标）：`esp_mod/` JNI 改包链（jadx/apktool 反编译树与 `tools/` 已于 2026-12-01 清理，可重建） —— ✅ **已完结封存**（静态审计 + 改包链闭环，只做复现/验证），入口 `projects/SUBR/REPORT.md`。
 - `projects/GRANNY/`（奶奶 共存版 1.7.0，`com.dvloper.granny.clone`）：Unity 2018.2 **Mono** 包，dnlib 直改 `Assembly-CSharp.dll` IL 做 **OutWitt 菜单放大 2.0x** + 跳过 token 页 —— ✅ **已完结**。成品 `work_granny/build/apk/granny_scale_v3_20x.apk`（v1+v2+v3、zipalign 4），K80 Pro/Android16 实测通过；技术细节与复工指南见 `work_granny/00_结项报告.md`，MuMu 跑不了的原因见 `work_granny/GRANNY_实测记录.md`。
-- `projects/FNAF++/`（玩具熊的五夜后宫 高清加强版 1.0，`com.lostpawplay.fnafplusfanmade`）：**Clickteam Fusion 2.5 Android 运行时**（Java 解释器 + libGDX 渲染 + `res/raw/application.ccn` 272 MB 游戏数据），签名 `CN=by_wxw`（二改包）—— ✅ **已完结**（2026-12-12 菜单 v9 收口）。内置修改菜单：电量锁定 / 时间+1h / 直达 6AM / 免袭击 / 敌人位置雷达 / 自定义夜 AI 直写；成品 `work_fnaf/build/fnaf_mod_v9_signed.apk`（309,869,533 B，v1+v2+v3）；改包链 `work_fnaf/build_all.ps1`（ECJ→d8→zip 手术→zipalign→apksigner，本机无 JDK 走 ECJ）。反射链与计数器语义见 `work_fnaf/FNAF_内置菜单_报告.md`；`assets/modplugin/` 已是死重（插件壳 dex 被替换）。
+- `projects/FNAF++/`（玩具熊的五夜后宫 高清加强版 1.0，`com.lostpawplay.fnafplusfanmade`）：**Clickteam Fusion 2.5 Android 运行时**（Java 解释器 + libGDX 渲染 + `res/raw/application.ccn` 272 MB 游戏数据），签名 `CN=by_wxw`（二改包）—— ✅ **已完结**（2026-12-12 菜单 v12 收口）。内置修改菜单：电量锁定 / 时间+1h / 直达 6AM / 免袭击 / 敌人位置雷达 / 自定义夜 AI 直写；成品 `work_fnaf/build/fnaf_mod_v12_signed.apk`（309,869,533 B，v1+v2+v3）；改包链 `work_fnaf/build_all.ps1`（ECJ→d8→zip 手术→zipalign→apksigner，本机无 JDK 走 ECJ）。反射链与计数器语义见 `work_fnaf/FNAF_内置菜单_报告.md`；`assets/modplugin/` 已是死重（插件壳 dex 被替换）。
 
 > `projects/DWRG/`（第五人格）已移除，仅 `docs/CLEANUP-20261201.md` 留档。
 
@@ -99,18 +99,18 @@ frida 注意：本机 pip 是 frida-tools 14.10.4 + frida-py 17.18.0，CLI 不�
 5. SUBR：已完结封存，只做复现/验证（读 `projects/SUBR/REPORT.md` + `esp_mod/STATUS.md`，复用 `esp_mod/` 构建链）。
 6. GRANNY：只做复现/验证，改倍数走 `patch_v2.ps1 -Scale N`；MuMu 跑不了，测试走真机。
 7. WZRY：只做复现/验证，基线包 `_unpacked/build/wzry-v45.apk` 禁止覆盖。
-8. FNAF++：**已完结（2026-12-12 菜单 v9 收口）**，只做复现/验证；改包链 `work_fnaf/build_all.ps1`，禁止覆盖 `work_fnaf/build/fnaf_mod_v9_signed.apk`；本机无 JDK，编译走 ECJ（`D:\APK-Reverse\.tmp\ecj\ecj.jar`，丢了就重新下 3 MB）。
+8. FNAF++：**已完结（2026-12-12 菜单 v12 收口）**，只做复现/验证；改包链 `work_fnaf/build_all.ps1`，禁止覆盖 `work_fnaf/build/fnaf_mod_v12_signed.apk`；本机无 JDK，编译走 ECJ（`D:\APK-Reverse\projects\FNAF++\work_fnaf\toolchain\ecj-3.33.0.jar`，丢了就重新下 3 MB）。
 9. 汇报按 `AGENTS.md` §5 DoD：成品（文件名/大小/签名/对齐/验证机型/回滚路径）或分析产物（路径/校验结果/下一步），失败给日志路径与复现步骤；涉及公开仓库时另按 §6 检查清单复核。
 
 ## 6. 活跃线常用命令（本机实测）
 
 ```powershell
-# FNAF++：中文路径下 aapt 会报 Illegal byte sequence，先拷到 ASCII 暂存路径
-$env:JAVA_HOME = "D:\APK-Reverse\tools\jre\jdk-21.0.4+7-jre"
-Copy-Item "D:\APK-Reverse\projects\FNAF++\玩具熊的五夜后宫（高清加强版）_1.0.apk" "D:\APK-Reverse\.tmp\fnaf.apk" -Force
-& "D:\APK-Reverse\tools\build-tools-win\android-14\aapt.exe" dump badging "D:\APK-Reverse\.tmp\fnaf.apk"
-& "D:\APK-Reverse\tools\build-tools-win\android-14\apksigner.bat" verify --print-certs "D:\APK-Reverse\.tmp\fnaf.apk"
-Remove-Item "D:\APK-Reverse\.tmp\fnaf.apk" -Force   # 用完即删，310 MB
+# FNAF++：一键构建（ECJ -> d8 -> zip 手术 -> zipalign -> apksigner）
+# 原包在中文路径；脚本本身保持 ASCII，路径用 -SrcApk 传进去（PS5.1 会把 UTF-8 中文脚本读乱）
+$env:FNAF_KEYSTORE_PASS = "<本地测试口令>"
+powershell -ExecutionPolicy Bypass -File "D:\APK-Reverse\projects\FNAF++\work_fnaf\build_all.ps1" `
+    -Tag v12 -SrcApk "D:\APK-Reverse\projects\FNAF++\玩具熊的五夜后宫（高清加强版）_1.0.apk"
+# 小屏验证：adb shell wm size 1280x720 && wm density 320，验完 wm size reset && wm density reset
 
 # DZMM：apktool 解包 + jadx 反编译（产物只写 work_dzmm/）
 java -jar "D:\APK-Reverse\tools\_unified\jars\apktool.jar" d "D:\APK-Reverse\projects\DZMM\DZMM_1.1.5.apk" -o "D:\APK-Reverse\projects\DZMM\work_dzmm\apktool_out"
@@ -122,3 +122,5 @@ Get-ChildItem "D:\APK-Reverse\projects\TXBM\work_txbm\build" | Select-Object Nam
 # DickCat：Flutter AOT 提取（unpack_libapp.py 已就位）
 python "D:\APK-Reverse\projects\DickCat\work_dickcat\unpack_libapp.py"
 ```
+
+

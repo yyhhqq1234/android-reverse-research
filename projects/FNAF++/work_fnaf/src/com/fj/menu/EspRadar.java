@@ -8,7 +8,9 @@ import android.graphics.RectF;
 import android.view.View;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Mini radar: camera nodes of the FNAF map + live animatronic position pins. */
 public final class EspRadar extends View {
@@ -35,7 +37,6 @@ public final class EspRadar extends View {
     private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mText = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF mBox = new RectF();
 
     public EspRadar(Context c) {
         super(c);
@@ -91,39 +92,71 @@ public final class EspRadar extends View {
             canvas.drawText(n.name, px + 14f, py + 6f, mText);
         }
 
-        // animatronic pins
+        // group pins that sit on the same spot / same camera so nothing is hidden
+        Map<String, List<Pin>> groups = new LinkedHashMap<String, List<Pin>>();
         for (int i = 0; i < mPins.size(); i++) {
             Pin p = mPins.get(i);
             if (p.x == 0 && p.y == 0) {
                 continue;
             }
-            float px = pad + (p.x - minX) * s;
-            float py = pad + (p.y - minY) * s;
-            // link to nearest node
-            Node best = null;
-            int bd = Integer.MAX_VALUE;
-            for (int k = 0; k < mNodes.size(); k++) {
-                Node n = mNodes.get(k);
-                int dx = n.x - p.x;
-                int dy = n.y - p.y;
-                int d = dx * dx + dy * dy;
-                if (d < bd) {
-                    bd = d;
-                    best = n;
+            String key = (p.dist >= 0 && p.dist <= 80)
+                    ? ("N:" + p.nearest)
+                    : ("P:" + Math.round(p.x / 24f) + "," + Math.round(p.y / 24f));
+            List<Pin> list = groups.get(key);
+            if (list == null) {
+                list = new ArrayList<Pin>();
+                groups.put(key, list);
+            }
+            list.add(p);
+        }
+
+        for (Map.Entry<String, List<Pin>> e : groups.entrySet()) {
+            List<Pin> g = e.getValue();
+            Pin first = g.get(0);
+            // anchor: nearest node when close, otherwise the pin itself
+            float ax = pad + (first.x - minX) * s;
+            float ay = pad + (first.y - minY) * s;
+            Node anchorNode = null;
+            if (first.dist >= 0 && first.dist <= 80) {
+                for (int k = 0; k < mNodes.size(); k++) {
+                    if (mNodes.get(k).name.equals(first.nearest)) {
+                        anchorNode = mNodes.get(k);
+                        break;
+                    }
                 }
             }
-            if (best != null) {
-                float bx = pad + (best.x - minX) * s;
-                float by = pad + (best.y - minY) * s;
-                mStroke.setStrokeWidth(2f);
-                mStroke.setColor(p.color & 0x80FFFFFF);
-                canvas.drawLine(bx, by, px, py, mStroke);
+            float nx = anchorNode == null ? ax : pad + (anchorNode.x - minX) * s;
+            float ny = anchorNode == null ? ay : pad + (anchorNode.y - minY) * s;
+
+            if (g.size() == 1) {
+                drawPin(canvas, first, ax, ay, nx, ny);
+            } else {
+                // 同点多敌：围成一圈，全部画出来
+                float radius = 15f + 2f * g.size();
+                for (int k = 0; k < g.size(); k++) {
+                    Pin p = g.get(k);
+                    double ang = -Math.PI / 2 + 2 * Math.PI * k / g.size();
+                    float px = ax + (float) (Math.cos(ang) * radius);
+                    float py = ay + (float) (Math.sin(ang) * radius);
+                    drawPin(canvas, p, px, py, nx, ny);
+                }
             }
-            mFill.setColor(p.color);
-            canvas.drawCircle(px, py, 9f, mFill);
-            mText.setTextSize(18f);
-            mText.setColor(p.color);
-            canvas.drawText(p.label, px - 6f, py - 14f, mText);
         }
+    }
+
+    private void drawPin(Canvas canvas, Pin p, float px, float py, float nx, float ny) {
+        mStroke.setStyle(Paint.Style.STROKE);
+        mStroke.setStrokeWidth(1.6f);
+        mStroke.setColor(p.color & 0x80FFFFFF);
+        canvas.drawLine(nx, ny, px, py, mStroke);
+        mFill.setColor(p.color);
+        canvas.drawCircle(px, py, 8f, mFill);
+        mStroke.setStyle(Paint.Style.STROKE);
+        mStroke.setStrokeWidth(1.5f);
+        mStroke.setColor(Color.BLACK);
+        canvas.drawCircle(px, py, 8f, mStroke);
+        mText.setTextSize(17f);
+        mText.setColor(p.color);
+        canvas.drawText(p.label, px - 5f, py - 12f, mText);
     }
 }

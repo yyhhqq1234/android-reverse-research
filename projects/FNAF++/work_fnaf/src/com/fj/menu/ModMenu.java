@@ -53,6 +53,9 @@ public final class ModMenu {
     private final Handler mHandler = new Handler(Looper.getMainLooper());
 
     private FrameLayout.LayoutParams mButtonLp;
+    private FrameLayout.LayoutParams mPanelLp;
+    private int mScreenW;
+    private int mScreenH;
     private TextView mButton;
     private LinearLayout mPanel;
     private LinearLayout mContent;
@@ -168,6 +171,10 @@ public final class ModMenu {
     }
 
     private void build(ViewGroup decor) {
+        android.util.DisplayMetrics dm = mActivity.getResources().getDisplayMetrics();
+        mScreenW = dm.widthPixels;
+        mScreenH = dm.heightPixels;
+
         mButton = tv("MOD", 12, Color.BLACK, true);
         mButton.setGravity(Gravity.CENTER);
         mButton.setBackground(bg(ACCENT, dp(20)));
@@ -198,8 +205,10 @@ public final class ModMenu {
                             moved = true;
                         }
                         if (moved) {
-                            mButtonLp.leftMargin = startLeft + (int) dx;
-                            mButtonLp.topMargin = startTop + (int) dy;
+                            int l = clamp(startLeft + (int) dx, 0, Math.max(0, mScreenW - dp(52)));
+                            int t = clamp(startTop + (int) dy, 0, Math.max(0, mScreenH - dp(30)));
+                            mButtonLp.leftMargin = l;
+                            mButtonLp.topMargin = t;
                             mButton.setLayoutParams(mButtonLp);
                         }
                         return true;
@@ -225,14 +234,16 @@ public final class ModMenu {
         mPanel.setVisibility(View.GONE);
 
         LinearLayout head = row();
-        head.addView(tv("FNAF++ MOD", 13, ACCENT, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView title = tv("FNAF++ MOD", 13, ACCENT, true);
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(btn("×", new Runnable() {
             public void run() {
                 mPanel.setVisibility(View.GONE);
             }
         }));
         mPanel.addView(head);
+        // 只让标题条吃拖拽，× 按钮仍可点
+        makePanelDraggable(title);
 
         mHint = tv("", 10, DIM, false);
         mHint.setPadding(0, dp(2), 0, dp(4));
@@ -240,21 +251,87 @@ public final class ModMenu {
 
         String[] names = {"快捷键", "雷达", "计数器", "全局值", "对象"};
         mTabNames = names;
+        mTabs = new TextView[names.length];
+        LinearLayout tabs = row();
+        for (int i = 0; i < names.length; i++) {
+            final int idx = i;
+            mTabs[i] = btn(names[i], new Runnable() {
+                public void run() {
+                    mTab = idx;
+                    rebuild();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i > 0) {
+                lp.leftMargin = dp(3);
+            }
+            tabs.addView(mTabs[i], lp);
+        }
+        mPanel.addView(tabs, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         mScroll = new ScrollView(mActivity);
+        mScroll.setFillViewport(true);
         mContent = new LinearLayout(mActivity);
         mContent.setOrientation(LinearLayout.VERTICAL);
         mScroll.addView(mContent, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // 内容区吃掉剩余高度并滚动：小屏横屏也能看全
         mPanel.addView(mScroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(430)));
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(360),
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        plp.gravity = Gravity.TOP | Gravity.LEFT;
-        plp.leftMargin = dp(8);
-        plp.topMargin = dp(100);
-        decor.addView(mPanel, plp);
+        int topMargin = clamp(mScreenH / 9, dp(6), dp(100));
+        int panelW = Math.min(dp(360), Math.max(dp(200), mScreenW - dp(16)));
+        int panelH = Math.max(dp(160), mScreenH - topMargin - dp(10));
+        mPanelLp = new FrameLayout.LayoutParams(panelW, panelH);
+        mPanelLp.gravity = Gravity.TOP | Gravity.LEFT;
+        mPanelLp.leftMargin = dp(8);
+        mPanelLp.topMargin = topMargin;
+        decor.addView(mPanel, mPanelLp);
+    }
+
+    private int clamp(int v, int lo, int hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    /** 拖标题栏即可移动面板，位置夹在屏幕内；小屏可拖到不挡字的位置 */
+    private void makePanelDraggable(View handle) {
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            private float downX, downY;
+            private int startLeft, startTop;
+            private boolean moved;
+
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = e.getRawX();
+                        downY = e.getRawY();
+                        startLeft = mPanelLp.leftMargin;
+                        startTop = mPanelLp.topMargin;
+                        moved = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = e.getRawX() - downX;
+                        float dy = e.getRawY() - downY;
+                        if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) {
+                            moved = true;
+                        }
+                        if (moved) {
+                            mPanelLp.leftMargin = clamp(startLeft + (int) dx, 0,
+                                    Math.max(0, mScreenW - dp(120)));
+                            mPanelLp.topMargin = clamp(startTop + (int) dy, 0,
+                                    Math.max(0, mScreenH - dp(80)));
+                            mPanel.setLayoutParams(mPanelLp);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        return moved;
+                }
+                return false;
+            }
+        });
     }
 
     private void togglePanel() {
@@ -294,26 +371,6 @@ public final class ModMenu {
             return;
         }
         mContent.removeAllViews();
-        // tab bar lives inside the scroll content so it shares the proven touch path
-        mTabs = new TextView[mTabNames.length];
-        LinearLayout tabs = row();
-        for (int i = 0; i < mTabNames.length; i++) {
-            final int idx = i;
-            mTabs[i] = btn(mTabNames[i], new Runnable() {
-                public void run() {
-                    mTab = idx;
-                    rebuild();
-                }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) {
-                lp.leftMargin = dp(4);
-            }
-            tabs.addView(mTabs[i], lp);
-        }
-        mContent.addView(tabs, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         setTabStyle();
         switch (mTab) {
             case 0:
@@ -569,8 +626,9 @@ public final class ModMenu {
             return;
         }
         mRadar = new EspRadar(mActivity);
+        int radarH = Math.min(dp(250), Math.max(dp(130), mScreenH * 38 / 100));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(250));
+                LinearLayout.LayoutParams.MATCH_PARENT, radarH);
         rlp.topMargin = dp(2);
         mContent.addView(mRadar, rlp);
 
@@ -627,6 +685,7 @@ public final class ModMenu {
         mRadar.setData(nodes, pins);
 
         StringBuilder sb = new StringBuilder();
+        Map<String, StringBuilder> byPlace = new LinkedHashMap<String, StringBuilder>();
         for (int i = 0; i < pins.size(); i++) {
             EspRadar.Pin p = pins.get(i);
             if (i > 0) {
@@ -635,14 +694,32 @@ public final class ModMenu {
             sb.append(p.label).append(" (").append(p.name).append(")  ")
                     .append(p.hidden ? "未就位" : p.nearest + "  d=" + p.dist)
                     .append("  @").append(p.x).append(',').append(p.y);
+            String place = p.hidden ? "未就位" : p.nearest;
+            StringBuilder g = byPlace.get(place);
+            if (g == null) {
+                g = new StringBuilder();
+                byPlace.put(place, g);
+            }
+            if (g.length() > 0) {
+                g.append('+');
+            }
+            g.append(p.label);
         }
         if (pins.isEmpty()) {
             sb.append("当前帧没有位置标记对象");
         }
+        // 同点多敌：一行汇总，避免重叠看不见
+        for (Map.Entry<String, StringBuilder> e : byPlace.entrySet()) {
+            if (e.getValue().toString().indexOf('+') >= 0) {
+                sb.append("\n同点 · ").append(e.getKey()).append(" → ").append(e.getValue());
+            }
+        }
         Fusion.Obj fx = Fusion.findObject(app, FOXY_STATE);
         if (fx != null && fx.counter) {
-            sb.append("\nX (Foxy) 状态=").append(Fusion.counterGet(fx))
-                    .append("  本作无 Foxy 位置对象，只有状态计数");
+            int n = Fusion.counterGet(fx);
+            String hint = n <= 1 ? "1C 幕闭/刚启动" : (n <= 4 ? "1C 探头" : (n <= 7 ? "1C 探头加深" : "1C 快出来了"));
+            sb.append("\nX (Foxy) 1C阶段=").append(n).append(" · ").append(hint)
+                    .append("（无位置对象，1C 画面随该值变化）");
         }
         if (!sb.toString().equals(mEspLines.getText().toString())) {
             mEspLines.setText(sb.toString());

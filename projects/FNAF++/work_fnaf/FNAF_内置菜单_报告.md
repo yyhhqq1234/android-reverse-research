@@ -1,10 +1,10 @@
 # FNAF++ 内置修改菜单 — 逆向与实现报告
 
 > 目标包：`projects/FNAF++/玩具熊的五夜后宫（高清加强版）_1.0.apk`（310,287,323 B，SHA-256 `C4F0282C…E5E1A0D`，**未改动**）
-> 成品包：`projects/FNAF++/work_fnaf/build/fnaf_mod_v9_signed.apk`（309,869,533 B，SHA-256 `897D7A5C…CC7317`，含雷达/ESP + 自定义夜 AI 直写）
+> 成品包：`projects/FNAF++/work_fnaf/build/fnaf_mod_v12_signed.apk`（309,869,533 B，含雷达/ESP + 自定义夜 AI 直写 + 小屏适配）
 > 签名：本地测试 keystore `work_fnaf/keys/fnaf_test.keystore`（`CN=fj_local_test`，v1+v2+v3）
 > 验证机：MuMu Player 12 · Android 12（SDK 32）· x86_64 · 包名 `com.lostpawplay.fnafplusfanmade` v1.0
-> 日期：2026-12-12 · 状态：**✅ 已完结封存**（菜单 v9 收口，只做复现/验证）
+> 日期：2026-12-12 · 状态：**✅ 已完结封存**（菜单 v12 收口，只做复现/验证）
 
 ---
 
@@ -207,8 +207,8 @@ adb -s 127.0.0.1:16384 shell am start -n com.lostpawplay.fnafplusfanmade/com.los
 ```
 projects/FNAF++/work_fnaf/
 ├─ FNAF_内置菜单_报告.md          ← 本文件
-├─ build/fnaf_mod_v9_signed.apk   ← 成品（309,869,533 B，v1+v2+v3，含雷达+AI直写）
-├─ build/fnaf_mod_v9_signed.apk.idsig
+├─ build/fnaf_mod_v12_signed.apk  ← 成品（309,869,533 B，v1+v2+v3，含雷达+AI直写+小屏适配）
+├─ build/fnaf_mod_v12_signed.apk.idsig
 ├─ build_all.ps1                  ← 一键构建（ECJ→d8→zip→align→sign）
 ├─ build_apk.py                   ← zip 手术（换 classes2.dex、剥旧签名）
 ├─ src/…                          ← 6 个 Java 源文件（含 EspRadar）
@@ -263,38 +263,65 @@ FNAF 类游戏的"敌人在哪"在 Fusion 里不是抽象的 AI 状态，而是*
 4 AM 那张图上黄色 `C` 点已经落在 CAM 7，并自动连了一条线到 CAM 7 节点——
 **位置是游戏自己改的，雷达只是读**，这就是"读敌人位置并显示"的闭环证据。
 
-### 10.4 Foxy 标定结论（2026-12-12 追加）
+### 10.4 Foxy 标定：1C 是唯一可信来源（2026-12-12 定稿）
 
-**结论：本作没有给 Foxy 做位置对象，Foxy 的"在哪"无法用同一套点对象标定。**
+**结论：Foxy 没有位置对象，只能用 `FOXYCHANGE` 当「1C 阶段」指示；它驱动的是 1C 画面本身，不是对象显隐/位移。**
 
-证据链：
+做法与证据：
 
-1. 夜帧全量对象表（120 个）里只有 `bonniepoint` / `chicapoint` / `freddypoint` 三个位置标记，
-   **没有 `foxypoint`**，也没有任何名字带 `foxy` 的 `CActive`（只有 `FOXYCHANGE` 一个计数器）。
-2. 自定义夜四滑块差分测试证明 `FOXYCHANGE` = **Foxy 的 AI 值镜像**（滑到 20 时 `FOXYCHANGE=20`），
-   不是"跑到第几间房"。
-3. 实机夜战连续采样 5 分钟（`log_state.txt`，86 条 `STATE` 日志，2.5 s 一条）：
-   `FOXYCHANGE` 全程恒为 `5`，可见对象列表里从未出现 Foxy 精灵。
-4. 唯一可能承载 Foxy 表现的是 `Active 23..31` 这一批无名 `CActive`（x≈1053 与 x≈3620 两组，
-   疑似西走廊 / 门前），但采样窗口内无一变为可见，无法反证。
+1. 进夜战后打开监控 → 切 **CAM 1c (Pirate Cove)**，此时 `FOXYCHANGE=7`，1C 画面里 Foxy 已出幕外。
+2. 用菜单「Foxy 状态归零」把 `FOXYCHANGE` 打回 **0**，然后逐次 `+1`，每级截一张 1C：
+   `notes/fox_stage_0.png` … `fox_stage_8.png`、`fox_stage_14.png`。
+3. 逐级差分（`notes/diff_stage.py`）：0→1 只差 221 个采样点（≈噪声），0→2 差 22,904 点，0→3 差 19,847，0→4 差 5,570 —— **画面确实随该值变化**。
+4. 同时看 `STATE` 日志的 `vis[...]`：`foxychange=0/1/2/3/4` 四种取值下**可见对象集合完全相同**，
+   `name@x,y` 也完全相同 → 变化不来自「切精灵」「挪坐标」，只能来自 1C 那段动画/帧（Fusion 的 sprite frame）。
 
-所以雷达页对 Foxy 的做法是**如实显示状态、不编位置**：
+因此雷达对 Foxy 的呈现方式定为：
 
 ```
-X (Foxy) 状态=5  本作无 Foxy 位置对象，只有状态计数
+X (Foxy) 1C阶段=12 · 1C 快出来了（无位置对象，1C 画面随该值变化）
 ```
 
-并保留两个标定用按钮（`Foxy 状态 +1` / `归零`）——下次想收尾时：打开监控平板 → 看 `STATE` 日志里
-`vis[...]` 新增了哪个 `Active`，再把那个名字接进雷达即可（判定条件已经具备：`CRSpr.rsFlags & 0x20` 可见位）。
+分档（经验值，来自 0→14 的逐级截图）：`0–1` 幕闭/刚启动 · `2–4` 探头 · `5–7` 探头加深 · `8+` 快出来了。
 
-> 顺带修掉一个坑：早期的 `*point` 曾被误判成"未显示"，因为它们是纯逻辑标记、`rsFlags` 可见位恒为 0。
-> 现在点对象只按坐标判定"是否就位"，可见位只用于精灵类对象。
+> 没做的事（写清楚）：没有标定「到几帧真正出击」的绝对阈值——那需要让 Foxy 真的跑一次（会死一次），
+> 留作可选项。也没有做「从 1C 截图反推阶段」的画面识别——运行时用 `FOXYCHANGE` 更稳。
+
+### 10.5 同点多敌：全部画出来
+
+三只常一起待在 CAM 2（开局 Show Stage），早期版本后画的点会把先画的盖掉。现在按「最近节点/坐标簇」分组：
+
+- 组内 >1 个：引脚**围成一圈**（半径 `15 + 2×n` px）均匀散开，每个点单独连线 + 单独标签；
+- 文本区加一行汇总：`同点 · CAM 2 → B+F`；
+- 实测：`notes/v12_group_night.png`（B、F 同点 CAM 2，两个点两个标签都可见；C 单独在 CAM 5）。
 
 ---
 
-## 11. 自定义夜 AI 直写（已闭环）
+## 11. 小屏适配（v11–v12）
 
-### 11.1 差分标定法
+之前面板是「360dp 固定宽 + 430dp 固定高 + 固定 topMargin」，小屏横屏时下面一半看不见，标签栏还会跟着内容滚走。现在：
+
+| 项 | 现在 |
+|---|---|
+| 面板宽 | `min(360dp, 屏宽 - 16dp)`，下限 200dp |
+| 面板高 | 屏高 - 顶边距 - 10dp（整块贴满可用高度） |
+| 顶边距 | `屏高/9`，夹在 6–100dp |
+| 内容区 | `ScrollView` 高度 `0 + weight 1` → 吃掉剩余高度并真正可滚 |
+| 标签栏 | 移回面板固定区（**不随内容滚动**），随时可切页 |
+| 标题条 | 可拖动，整块面板跟着走；位置夹在屏幕内 |
+| MOD 钮 | 拖动同样夹边，不会拖出屏幕 |
+| 雷达图 | 高度 `min(250dp, 屏高×38%)`，小屏不再挤爆 |
+
+实测：`notes/small_000.png`（1280×720 @320dpi 开机）、`small_open.png`（面板贴满）、
+`small_scroll.png`（滚到「自定义夜 AI 全 20 / 导出对象表」）、`small_radar2.png`（雷达页 + 固定标签栏）。
+
+复现：`adb shell wm size 1280x720 && adb shell wm density 320`，验完 `wm size reset && wm density reset`。
+
+---
+
+## 12. 自定义夜 AI 直写（已闭环）
+
+### 12.1 差分标定法
 
 自定义夜四个卡片下面各有一个数字，之前只能靠点 ▲ 一下一下加。为了知道**哪个计数器就是那只怪的 AI**，
 用"改一个、看一个"的差分法（每步都在同一屏内可观测，不用猜）：
@@ -316,14 +343,14 @@ X (Foxy) 状态=5  本作无 Foxy 位置对象，只有状态计数
 | `FREDDY 3` | Chica | 同步镜像到 `chicachange` |
 | `FREDDY 4` | Foxy | 同步镜像到 `FOXYCHANGE` |
 
-### 11.2 实现
+### 12.2 实现
 
 ```java
 private static final String[] AI_SLIDERS = {"FREDDY", "FREDDY 2", "FREDDY 3", "FREDDY 4"};
 // 快捷键页两个按钮：循环 counterSet(o, 20) / counterSet(o, 0)
 ```
 
-### 11.3 实测
+### 12.3 实测
 
 `notes/ai_all20.png`：点一下「自定义夜 AI 全 20」，面板关掉后四个卡片全部 `20`——
 一次写完，不用再点 80 下箭头。
@@ -334,10 +361,11 @@ private static final String[] AI_SLIDERS = {"FREDDY", "FREDDY 2", "FREDDY 3", "F
 
 ---
 
-## 12. 下一步（可选）
+## 13. 下一步（可选）
 
-1. **夜数直改**：`nightlevelmegacool` / `customwork` 语义未验，摸清后可做「一键跳到第 N 夜 / 解锁自定义夜」。
-2. **真·免袭击**：目前是钉死移动/动画计时（实测整夜无袭击）。若要更彻底，可在 `Jumpscare` 对象出现瞬间置 `hoFlags` 隐藏，或直接改 `.ccn` 里的 AI 初值。
-3. **菜单美化**：现在纯 `TextView` 拼装，可换 `GradientDrawable` 卡片 + 分组折叠；顺手把「冻结项」做成可点删除列表。
-4. **自定义夜 AI**：菜单帧的 `FREDDY`/`FREDDY 2..4` 疑似四只的 AI 数值，可在自定义夜页面直接写 0/20。
+1. **Foxy 绝对阈值**：让 Foxy 真跑一次，标定「`FOXYCHANGE` 到几就出击」；目前只有经验分档。
+2. **夜数直改**：`nightlevelmegacool` / `customwork` 语义未验，摸清后可做「一键跳到第 N 夜 / 解锁自定义夜」。
+3. **真·免袭击**：目前是钉死移动/动画计时（实测整夜无袭击）。若要更彻底，可在 `Jumpscare` 对象出现瞬间置隐藏，或直接改 `.ccn` 里的 AI 初值。
+4. **菜单美化**：现在纯 `TextView` 拼装，可换卡片式分组 + 冻结项可点删除列表。
 5. **瘦包**：删 `assets/modplugin/`（4.9 MB 死重）+ 去掉未用 ABI，能压 ~10 MB。
+
