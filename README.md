@@ -107,7 +107,7 @@ Unity 2022.3.62f2 IL2CPP + 爱加密 AppGuard：原包 `libil2cpp.so` 91 MB 有 
 | **NECR** Necromancer | 去壳拼图 + P1–P4 补丁（金币 9999 / 钻石 ×1024 / IAP 绕过 / 文本等长替换），`release_stable` v19 在用 | [`00_准备状态_必读.md`](projects/NECR/work_necr/00_准备状态_必读.md) · [`NECR_IL2CPP改包报告.md`](projects/NECR/work_necr/NECR_IL2CPP改包报告.md) |
 | **SUBR** 自研 IL2CPP 靶标 | 静态审计 + JNI 改包链闭环（native → zip surgery → zipalign → apksigner → 装机） | [`REPORT.md`](projects/SUBR/REPORT.md) · [`STATIC_AUDIT_20261003.md`](projects/SUBR/STATIC_AUDIT_20261003.md) · [`esp_mod/STATUS.md`](projects/SUBR/esp_mod/STATUS.md) |
 | **WZRY** 王者荣耀离线测试版 | Mono.Cecil 补丁器挂 `WzFix` 到战斗更新链，运行期改写 databin 与演员属性；基线包 `_unpacked/build/wzry-v45.apk` | [`INDEX.md`](projects/WZRY/_unpacked/INDEX.md) · [`README-WZRY.md`](projects/WZRY/_unpacked/README-WZRY.md) · [`DUMP-REPORT.md`](projects/WZRY/_unpacked/DUMP-REPORT.md) |
-| **FNAF++** 玩具熊的五夜后宫 高清加强版 1.0 | 打穿 **Clickteam Fusion 2.5 Android 运行时**，用反射直控对象树做出内置修改菜单：电量锁定 / 时间 +1h / 直达 6AM / 免袭击 / 敌人位置雷达（`*point` × Cam 节点最近邻，**同点多敌散开全标**）/ 自定义夜 AI 直写 / 小屏适配（内容滚动 + 固定标签栏 + 面板可拖）；成品 `work_fnaf/build/fnaf_mod_v21_signed.apk`（309,869,533 B，v1+v2+v3），MuMu/Android12 实测（含 1280×720 小屏） | [`FNAF_内置菜单_报告.md`](projects/FNAF++/work_fnaf/FNAF_内置菜单_报告.md) · [`FNAF_初勘报告.md`](projects/FNAF++/FNAF_初勘报告.md)（历史留档） |
+| **FNAF++** 玩具熊的五夜后宫 高清加强版 1.0 | 打穿 **Clickteam Fusion 2.5 Android 运行时**，用反射直控对象树做出内置修改菜单：电量锁定 / 时间 +1h / 直达 6AM / 免袭击 / 敌人位置雷达（`*point` × Cam 节点最近邻，**同点多敌散开全标**）/ 自定义夜 AI 直写 / 小屏适配（内容滚动 + 固定标签栏 + 面板可拖）；成品 `work_fnaf/build/fnaf_mod_v22_signed.apk`（309,869,533 B，v1+v2+v3），MuMu/Android12 实测（含 1280×720 小屏） | [`FNAF_内置菜单_报告.md`](projects/FNAF++/work_fnaf/FNAF_内置菜单_报告.md) · [`FNAF_初勘报告.md`](projects/FNAF++/FNAF_初勘报告.md)（历史留档） |
 
 ---
 
@@ -161,6 +161,7 @@ CE 接法见 [`tools/connect-ceserver.ps1`](tools/connect-ceserver.ps1)。
 ## 免责声明
 
 本仓库用于**合法授权**的软件安全研究、互操作性研究和个人学习。请勿将其中方法用于未经授权的篡改、绕过付费机制、侵犯版权或违反目标软件服务条款的行为。
+
 
 
 
