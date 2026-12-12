@@ -119,20 +119,7 @@ public final class ModMenu {
                             }
                             Fusion.counterSet(c16, 0);
                         }
-                        // Foxy 推进门槛与计时：压低就不推进
-                        if (c18 != null && c18.counter && Fusion.counterGet(c18) >= 300) {
-                            Fusion.counterSet(c18, 0);
-                        }
-                        if (c7 != null && c7.counter && Fusion.counterGet(c7) != 0) {
-                            Fusion.counterSet(c7, 0);
-                        }
-                        if (c12 != null && c12.counter && Fusion.counterGet(c12) != 0) {
-                            Fusion.counterSet(c12, 0);
-                        }
-                        Fusion.Obj c20 = Fusion.findObject(app, "Counter 20");
-                        if (c20 != null && c20.counter && Fusion.counterGet(c20) >= 300) {
-                            Fusion.counterSet(c20, 0);
-                        }
+                        // 不再压 Counter 18/20：让 Foxy 正常推进到阶段 4（该冲就冲），只拦死亡
                         // 兜底：所有"AI 计时器"型计数器一旦进入 [340,470] 就清零
                         // 排除：小时计时器(6/9/10/21)、电量(22/26)、CLOCKS
                         List<Fusion.Obj> allC = Fusion.objects(app);
@@ -844,15 +831,20 @@ public final class ModMenu {
         Fusion.Obj c12 = Fusion.findObject(app, "Counter 12");
         if (c7 != null && c7.counter) {
             int t = Fusion.counterGet(c7);
-            int stage = t < 10000 ? 0 : (t < 15000 ? 1 : (t < 20000 ? 2 : (t < 30000 ? 3 : 4)));
+            int calc = t < 10000 ? 0 : (t < 15000 ? 1 : (t < 20000 ? 2 : (t < 30000 ? 3 : 4)));
+            int stage = calc;
+            if (c12 != null && c12.counter) {
+                stage = Fusion.counterGet(c12);   // 游戏自己算的阶段，最准
+            }
             String[] stageName = {"幕闭", "探头", "探头加深", "快出来了", "已出来"};
+            int idx = Math.max(0, Math.min(4, stage));
             StringBuilder fl = new StringBuilder();
-            fl.append("\nX (Foxy) 阶段=").append(stage).append("/4 · ").append(stageName[stage])
+            fl.append("\nX (Foxy) 阶段=").append(stage).append("/4 · ").append(stageName[idx])
                     .append("  Counter7=").append(t);
             if (c12 != null && c12.counter) {
                 fl.append(" · Counter12=").append(Fusion.counterGet(c12));
             }
-            fl.append("  [静态阈值 10000/15000/20000/30000]");
+            fl.append("  [阈值 10000/15000/20000/30000]");
             sb.append(fl);
         } else if (fx != null && fx.counter) {
             sb.append("\nX (Foxy) 无位置对象 · FOXYCHANGE=").append(Fusion.counterGet(fx))
@@ -1116,7 +1108,8 @@ public final class ModMenu {
                         if (!o.counter) {
                             continue;
                         }
-                        cnt.append(' ').append(o.index).append(':').append(Fusion.counterGet(o));
+                        cnt.append(' ').append(o.name.replace("Counter ", "C")).append('=')
+                                .append(Fusion.counterGet(o));
                         nc++;
                     }
                     if (nc > 0) {
