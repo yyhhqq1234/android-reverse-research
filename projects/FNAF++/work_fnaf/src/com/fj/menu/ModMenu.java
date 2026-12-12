@@ -107,6 +107,35 @@ public final class ModMenu {
                 try {
                     Object app = app();
                     if (app != null) {
+                        // 快速通道：每 16ms 只钉 Counter16（切镜头时它会在两次 tick 间跳到 6）
+                        Fusion.Obj c16f = Fusion.findObject(app, "Counter 16");
+                        if (c16f != null && c16f.counter) {
+                            int v = Fusion.counterGet(c16f);
+                            if (v != 0) {
+                                Fusion.counterSet(c16f, 0);
+                                mNoDeathCount++;
+                                if (mNoDeathCount <= 8) {
+                                    Log.i(TAG, "NO-DEATH Counter16 " + v + " -> 0 (#" + mNoDeathCount + ")");
+                                }
+                            }
+                        }
+                        // 慢通道：每 6 次（≈100ms）做一次全量兜底
+                        mFastTick = (mFastTick + 1) % 6;
+                        if (mFastTick == 0) {
+                            slowGuard(app);
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.e(TAG, "deathTick", t);
+                }
+                mHandler.postDelayed(this, 16);
+            }
+        }
+    };
+
+    private int mFastTick = 0;
+
+    private void slowGuard(Object app) {
                         Fusion.Obj c16 = Fusion.findObject(app, "Counter 16");
                         Fusion.Obj c18 = Fusion.findObject(app, "Counter 18");
                         Fusion.Obj c7 = Fusion.findObject(app, "Counter 7");
@@ -164,14 +193,7 @@ public final class ModMenu {
                                 Log.i(TAG, "GUARD-NEAR" + g);
                             }
                         }
-                    }
-                } catch (Throwable t) {
-                    Log.e(TAG, "deathTick", t);
-                }
-                mHandler.postDelayed(this, 100);
-            }
-        }
-    };
+    }
 
     ModMenu(Activity activity) {
         mActivity = activity;
@@ -570,8 +592,8 @@ public final class ModMenu {
                 rebuild();
             }
         }));
-        mContent.addView(wideBtn((mNoDeath ? "免跳杀：开 (已拦 " + mNoDeathCount + " 次)" : "免跳杀：关")
-                        + " — 整夜无敌（实测 6AM 正常结算）",
+        mContent.addView(wideBtn((mNoDeath ? "整夜无敌：开 (已拦 " + mNoDeathCount + " 次)" : "整夜无敌：关")
+                        + " — 全夜不死（实测 6AM 正常结算）",
                 new Runnable() {
                     public void run() {
                         mNoDeath = !mNoDeath;
