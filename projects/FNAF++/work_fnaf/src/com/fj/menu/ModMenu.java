@@ -77,9 +77,9 @@ public final class ModMenu {
     private String mLastHint = "";
     /** 门控已按操作者要求移除（2026-12-12 手动实测：写 leftdooranim 防不住跳杀） */
     private final java.util.HashMap<String, int[]> mSnap = new java.util.HashMap<String, int[]>();
-    /** 无敌：取消运行时的换帧信号 rhQuit（死亡=GOTOLEVEL 到 GameOver 帧） */
-    private boolean mGod = false;
-    private int mGodCount = 0;
+    /** 免跳杀：每 100ms 把 Counter 18 钉回 0（静态分析：换帧只在 Counter18==6 时触发） */
+    private boolean mNoDeath = false;
+    private int mNoDeathCount = 0;
 
     private static final String[] SCARE_KEYS = {
             "jumpscare", "scary", "scream", "grab", "death", "kill",
@@ -99,47 +99,29 @@ public final class ModMenu {
         return false;
     }
 
-    /** 高频压制：取消换帧信号 + 把疑似跳杀对象隐藏挪走 */
+    /** 高频压制：Counter18 钉 0（阻断 GameOver 换帧） */
     private final Runnable mScareTick = new Runnable() {
         public void run() {
-            if (mGod) {
+            if (mNoDeath) {
                 try {
                     Object app = app();
                     if (app != null) {
-                        Object run = Fusion.run(app);
-                        if (run != null) {
-                            int q = Fusion.intField(run, "rhQuit");
-                            if (q != 0) {
-                                Fusion.setField(run, "rhQuit", Short.valueOf((short) 0));
-                                Fusion.setField(run, "rhQuitBis", Short.valueOf((short) 0));
-                                Fusion.setField(run, "rhQuitParam", Integer.valueOf(0));
-                                mGodCount++;
-                                if (mGodCount <= 8) {
-                                    Log.i(TAG, "GOD cancel rhQuit=" + q + " #" + mGodCount);
+                        Fusion.Obj c18 = Fusion.findObject(app, "Counter 18");
+                        if (c18 != null && c18.counter) {
+                            int v = Fusion.counterGet(c18);
+                            if (v != 0) {
+                                Fusion.counterSet(c18, 0);
+                                mNoDeathCount++;
+                                if (mNoDeathCount <= 8) {
+                                    Log.i(TAG, "NO-DEATH pin Counter18 " + v + " -> 0 (#" + mNoDeathCount + ")");
                                 }
                             }
                         }
-                        List<Fusion.Obj> all = Fusion.objects(app);
-                        for (int i = 0; i < all.size(); i++) {
-                            Fusion.Obj o = all.get(i);
-                            if (o.counter || !isScareName(o.name)) {
-                                continue;
-                            }
-                            int x = Fusion.intField(o.raw, "hoX");
-                            int y = Fusion.intField(o.raw, "hoY");
-                            boolean vis = Fusion.visible(o);
-                            if (!vis && x == -2000 && y == -2000) {
-                                continue;
-                            }
-                            Fusion.setField(o.raw, "hoX", Integer.valueOf(-2000));
-                            Fusion.setField(o.raw, "hoY", Integer.valueOf(-2000));
-                            Fusion.hide(o);
-                        }
                     }
                 } catch (Throwable t) {
-                    Log.e(TAG, "godtick", t);
+                    Log.e(TAG, "deathTick", t);
                 }
-                mHandler.postDelayed(this, 80);
+                mHandler.postDelayed(this, 100);
             }
         }
     };
@@ -598,16 +580,16 @@ public final class ModMenu {
                 rebuild();
             }
         }));
-        mContent.addView(wideBtn((mGod ? "拦换帧：开 (已拦 " + mGodCount + " 次)" : "拦换帧：关")
-                        + " — 实验项（实测仍会死，见报告 §10.6）",
+        mContent.addView(wideBtn((mNoDeath ? "免跳杀：开 (已拦 " + mNoDeathCount + " 次)" : "免跳杀：关")
+                        + " — 钉 Counter18（静态分析：==6 才换帧）",
                 new Runnable() {
                     public void run() {
-                        mGod = !mGod;
+                        mNoDeath = !mNoDeath;
                         mHandler.removeCallbacks(mScareTick);
-                        if (mGod) {
+                        if (mNoDeath) {
                             mHandler.post(mScareTick);
                         } else {
-                            mGodCount = 0;
+                            mNoDeathCount = 0;
                         }
                         mLastHint = "";
                         rebuild();
@@ -798,10 +780,27 @@ public final class ModMenu {
             }
         }
         Fusion.Obj fx = Fusion.findObject(app, FOXY_STATE);
-        if (fx != null && fx.counter) {
-            // 2026-12-12 实测证伪：改它不会改变 Foxy 状态，它也不随状态变化 -> 只以原始值展示，不做阶段判断
+        Fusion.Obj c19 = Fusion.findObject(app, "Counter 19");
+        Fusion.Obj c23 = Fusion.findObject(app, "Counter 23");
+        if (c19 != null && c19.counter) {
+            int t = Fusion.counterGet(c19);
+            int stage = t < 10000 ? 0 : (t < 15000 ? 1 : (t < 20000 ? 2 : (t < 30000 ? 3 : 4)));
+            String[] stageName = {"幕闭", "探头", "探头加深", "快出来了", "已出来"};
+            StringBuilder fl = new StringBuilder();
+            fl.append("\nX (Foxy) 阶段=").append(stage).append("/4 · ").append(stageName[stage])
+                    .append("  Counter19=").append(t);
+            if (c23 != null && c23.counter) {
+                int watch = Fusion.counterGet(c23);
+                fl.append(" · 盯1C=").append(watch).append("/350");
+                if (watch >= 350) {
+                    fl.append("（已锁死推进）");
+                }
+            }
+            fl.append("  [静态阈值 10000/15000/20000/30000]");
+            sb.append(fl);
+        } else if (fx != null && fx.counter) {
             sb.append("\nX (Foxy) 无位置对象 · FOXYCHANGE=").append(Fusion.counterGet(fx))
-                    .append("（语义未定：改它不驱动状态、状态也不驱动它）");
+                    .append("（死量：条件读 0 次）");
         }
         if (!sb.toString().equals(mEspLines.getText().toString())) {
             mEspLines.setText(sb.toString());
