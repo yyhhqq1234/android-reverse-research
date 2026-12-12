@@ -121,6 +121,24 @@ public final class Fusion {
         return v instanceof Integer ? ((Integer) v).intValue() : 0;
     }
 
+    /** 反射调用运行时的静态方法（例如 RunLoop.CRun.objectHide / objectShow） */
+    public static Object callStatic(String className, String method, String argClass, Object arg) {
+        try {
+            Class<?> owner = Class.forName(className);
+            Class<?> argT = Class.forName(argClass);
+            java.lang.reflect.Method m = owner.getMethod(method, argT);
+            m.setAccessible(true);
+            return m.invoke(null, arg);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** 调 CRun.objectHide(CObject)：清可见位 0x20 并触发 obHide() */
+    public static boolean hide(Object rawObject) {
+        return callStatic("RunLoop.CRun", "objectHide", "Objects.CObject", rawObject) != null;
+    }
+
     /* ---------------- app / run ---------------- */
 
     public static Object app(Object activity) {

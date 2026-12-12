@@ -75,9 +75,73 @@ public final class ModMenu {
     private final Map<Integer, Double> mFreezeG = new LinkedHashMap<Integer, Double>();
 
     private String mLastHint = "";
-    private int mFoxyLast = -1;
-    private long mFoxyLastTs = 0;
-    private double mFoxyRate = 0;
+    private final java.util.HashMap<String, int[]> mSnap = new java.util.HashMap<String, int[]>();
+    /** 无敌：取消运行时的换帧信号 rhQuit（死亡=GOTOLEVEL 到 GameOver 帧） */
+    private boolean mGod = false;
+    private int mGodCount = 0;
+
+    private static final String[] SCARE_KEYS = {
+            "jumpscare", "scary", "scream", "grab", "death", "kill",
+            "foxy", "freddy", "bonnie", "chica", "golden", "endoskeleton", "run"
+    };
+
+    private boolean isScareName(String n) {
+        if (n == null) {
+            return false;
+        }
+        String s = n.toLowerCase();
+        for (int i = 0; i < SCARE_KEYS.length; i++) {
+            if (s.contains(SCARE_KEYS[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 高频压制：取消换帧信号 + 把疑似跳杀对象隐藏挪走 */
+    private final Runnable mScareTick = new Runnable() {
+        public void run() {
+            if (mGod) {
+                try {
+                    Object app = app();
+                    if (app != null) {
+                        Object run = Fusion.run(app);
+                        if (run != null) {
+                            int q = Fusion.intField(run, "rhQuit");
+                            if (q != 0) {
+                                Fusion.setField(run, "rhQuit", Short.valueOf((short) 0));
+                                Fusion.setField(run, "rhQuitBis", Short.valueOf((short) 0));
+                                Fusion.setField(run, "rhQuitParam", Integer.valueOf(0));
+                                mGodCount++;
+                                if (mGodCount <= 8) {
+                                    Log.i(TAG, "GOD cancel rhQuit=" + q + " #" + mGodCount);
+                                }
+                            }
+                        }
+                        List<Fusion.Obj> all = Fusion.objects(app);
+                        for (int i = 0; i < all.size(); i++) {
+                            Fusion.Obj o = all.get(i);
+                            if (o.counter || !isScareName(o.name)) {
+                                continue;
+                            }
+                            int x = Fusion.intField(o.raw, "hoX");
+                            int y = Fusion.intField(o.raw, "hoY");
+                            boolean vis = Fusion.visible(o);
+                            if (!vis && x == -2000 && y == -2000) {
+                                continue;
+                            }
+                            Fusion.setField(o.raw, "hoX", Integer.valueOf(-2000));
+                            Fusion.setField(o.raw, "hoY", Integer.valueOf(-2000));
+                            Fusion.hide(o);
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.e(TAG, "godtick", t);
+                }
+                mHandler.postDelayed(this, 80);
+            }
+        }
+    };
 
     ModMenu(Activity activity) {
         mActivity = activity;
@@ -533,6 +597,21 @@ public final class ModMenu {
                 rebuild();
             }
         }));
+        mContent.addView(wideBtn((mGod ? "拦换帧：开 (已拦 " + mGodCount + " 次)" : "拦换帧：关")
+                        + " — 实验项（实测仍会死，见报告 §10.6）",
+                new Runnable() {
+                    public void run() {
+                        mGod = !mGod;
+                        mHandler.removeCallbacks(mScareTick);
+                        if (mGod) {
+                            mHandler.post(mScareTick);
+                        } else {
+                            mGodCount = 0;
+                        }
+                        mLastHint = "";
+                        rebuild();
+                    }
+                }));
         mContent.addView(wideBtn("导出对象表到文件", new Runnable() {
             public void run() {
                 AutoDump.run(mActivity, "manual");
@@ -719,21 +798,9 @@ public final class ModMenu {
         }
         Fusion.Obj fx = Fusion.findObject(app, FOXY_STATE);
         if (fx != null && fx.counter) {
-            int n = Fusion.counterGet(fx);
-            long now = System.currentTimeMillis();
-            if (mFoxyLast < 0 || n < mFoxyLast) {
-                mFoxyLast = n;
-                mFoxyLastTs = now;
-            } else if (n != mFoxyLast) {
-                double mins = Math.max(0.2, (now - mFoxyLastTs) / 60000.0);
-                mFoxyRate = (n - mFoxyLast) / mins;
-                mFoxyLast = n;
-                mFoxyLastTs = now;
-            }
-            String hint = n <= 1 ? "幕闭/刚启动" : (n <= 6 ? "探头" : (n <= 12 ? "探头加深" : "快出来了"));
-            sb.append("\nX (Foxy) 进度=").append(n).append(" · ").append(hint)
-                    .append(mFoxyRate > 0 ? String.format(" · 约 +%.1f/分", mFoxyRate) : "")
-                    .append("（读内存，无需看 1C；盯 1C 会暂停推进）");
+            // 2026-12-12 实测证伪：改它不会改变 Foxy 状态，它也不随状态变化 -> 只以原始值展示，不做阶段判断
+            sb.append("\nX (Foxy) 无位置对象 · FOXYCHANGE=").append(Fusion.counterGet(fx))
+                    .append("（语义未定：改它不驱动状态、状态也不驱动它）");
         }
         if (!sb.toString().equals(mEspLines.getText().toString())) {
             mEspLines.setText(sb.toString());
@@ -1006,6 +1073,58 @@ public final class ModMenu {
                                 .append('/').append(Fusion.callInt(g1, "getInt"));
                     }
                     Log.i(TAG, sb.toString());
+
+                    // —— 差分探针：只打"这一步变了什么"（位置/可见位/可变值）——
+                    StringBuilder chg = new StringBuilder();
+                    for (int i = 0; i < all.size(); i++) {
+                        Fusion.Obj o = all.get(i);
+                        String pk = o.index + ":p";
+                        int px = Fusion.intField(o.raw, "hoX");
+                        int py = Fusion.intField(o.raw, "hoY");
+                        int vis = Fusion.visible(o) ? 1 : 0;
+                        int[] pv = mSnap.get(pk);
+                        if (pv == null) {
+                            mSnap.put(pk, new int[]{px, py, vis});
+                        } else if (pv[0] != px || pv[1] != py || pv[2] != vis) {
+                            chg.append(' ').append(o.name)
+                                    .append('@').append(pv[0]).append(',').append(pv[1])
+                                    .append("->").append(px).append(',').append(py)
+                                    .append(" v").append(pv[2]).append('>').append(vis);
+                            pv[0] = px;
+                            pv[1] = py;
+                            pv[2] = vis;
+                        }
+                        Object rv = Fusion.field(o.raw, "rov");
+                        Object arr = rv == null ? null : Fusion.field(rv, "rvValues");
+                        if (arr instanceof Object[]) {
+                            Object[] vals = (Object[]) arr;
+                            int altN = Math.min(8, vals.length);
+                            String ak = o.index + ":a";
+                            int[] cur = new int[altN];
+                            for (int k = 0; k < altN; k++) {
+                                cur[k] = vals[k] == null ? 0 : Fusion.callInt(vals[k], "getInt");
+                            }
+                            int[] av = mSnap.get(ak);
+                            if (av == null || av.length != altN) {
+                                mSnap.put(ak, cur);
+                            } else {
+                                for (int k = 0; k < altN; k++) {
+                                    if (av[k] != cur[k]) {
+                                        chg.append(' ').append(o.name).append(".a").append(k)
+                                                .append(':').append(av[k]).append("->").append(cur[k]);
+                                        av[k] = cur[k];
+                                    }
+                                }
+                            }
+                        }
+                        if (chg.length() > 1400) {
+                            chg.append(" ...");
+                            break;
+                        }
+                    }
+                    if (chg.length() > 0) {
+                        Log.i(TAG, "CHG" + chg);
+                    }
                 }
             } catch (Throwable t) {
                 Log.e(TAG, "statelog", t);
